@@ -1,5 +1,6 @@
 import streamlit as st
 import random
+import unicodedata
 from utils.sqlite_store import init_db, insertar
 from utils.nov_memory import append_entry, get_entries
 from utils.nov_patterns import hay_patron_aislamiento
@@ -34,24 +35,43 @@ if "ultimo_turno_puente" not in st.session_state:
     st.session_state["ultimo_turno_puente"] = None
 
 
-def detectar_emocion(texto: str) -> str:
-    """Classify free text into an emotion category using keyword matching."""
-    t = texto.lower()
+def _normalizar(texto: str) -> str:
+    """Lowercase the text and strip accents so "triste", "Triste" and "tríste" match alike."""
+    texto = unicodedata.normalize("NFD", texto.lower())
+    return "".join(c for c in texto if unicodedata.category(c) != "Mn")
 
+
+def detectar_emocion(texto: str) -> str:
+    """Classify free text (English or Spanish) into an emotion category using keyword matching."""
+    t = _normalizar(texto)
+
+    # Spanish keywords sit next to the English ones, written without accents
+    # because the text is normalized above. Short words that hide inside
+    # others ("solo", "sola" in "consola") are avoided on purpose.
     palabras_alegria = [
         "happy", "glad", "cheerful", "excited", "thrilled", "in love",
-        "i love", "i like", "great day", "good day", "wonderful day"
+        "i love", "i like", "great day", "good day", "wonderful day",
+        "feliz", "contento", "contenta", "alegre", "me emociona", "emocionado",
+        "emocionada", "me ilusiona", "enamorado", "enamorada", "me gusta",
+        "me encanta", "gran dia", "buen dia"
     ]
     palabras_tristeza = [
         "sad", "cried", "crying", "hurts", "death", "died", "lost", "i lost",
-        "i miss", "missing", "empty", "nostalgia", "alone", "lonely", "loneliness"
+        "i miss", "missing", "empty", "nostalgia", "alone", "lonely", "loneliness",
+        "triste", "llore", "llorando", "me duele", "muerte", "murio", "perdi",
+        "extrano", "vacio", "nostalgia", "soledad", "estoy solo", "estoy sola",
+        "me siento solo", "me siento sola", "depresion", "deprimido", "deprimida"
     ]
     palabras_ira = [
-        "angry", "mad", "hate", "furious", "fed up", "annoyed", "rage", "pissed off"
+        "angry", "mad", "hate", "furious", "fed up", "annoyed", "rage", "pissed off",
+        "enojo", "enojado", "enojada", "odio", "coraje", "harto", "harta",
+        "molesto", "molesta", "rabia"
     ]
     palabras_reflexion = [
         "i've been thinking", "i have been thinking", "i realize", "i think that",
-        "reflecting", "i started thinking", "it made me think"
+        "reflecting", "i started thinking", "it made me think",
+        "he estado pensando", "he pensado", "me doy cuenta", "creo que",
+        "reflexionando", "me puse a pensar"
     ]
     palabras_metas = [
     "i want to achieve",
@@ -70,10 +90,15 @@ def detectar_emocion(texto: str) -> str:
     "make 100k",
     "put together 100k",
     "save a hundred thousand",
+    "quiero lograr", "mi objetivo", "mi meta", "meta es", "planeo",
+    "quiero hacer", "quiero ganar", "quiero ahorrar", "pienso ahorrar",
+    "de aqui a fin de ano", "de aqui a fin de mes", "ahorrar 100 mil",
+    "hacer 100 mil", "juntar 100 mil", "ahorrar cien mil",
     ]
     palabras_momento = [
         "today something happened", "yesterday was", "it marked me",
-        "it surprised me", "something happened", "happened today"
+        "it surprised me", "something happened", "happened today",
+        "hoy paso", "ayer fue", "me marco", "me sorprendio", "paso algo"
     ]
 
     # Check categories in priority order, most emotionally urgent first
