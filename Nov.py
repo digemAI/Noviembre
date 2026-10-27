@@ -1,7 +1,8 @@
 import streamlit as st
 import random
 from utils.sqlite_store import init_db, insertar
-from utils.nov_memory import append_entry
+from utils.nov_memory import append_entry, get_entries
+from utils.nov_patterns import hay_patron_aislamiento
 
 
 # Set page title, icon, and prepare the SQLite database
@@ -133,14 +134,14 @@ def emocion_a_icono(emocion: str) -> str:
     return mapa.get(emocion, "🟣")
 
 
-def construir_respuesta(texto_usuario: str, nombre: str, emocion: str, turno: int, continuidad: bool = False, aislamiento: bool = False):
+def construir_respuesta(texto_usuario: str, nombre: str, emocion: str, turno: int, continuidad: bool = False, aislamiento: bool = False, puente_recurrente: bool = False):
     """Build a warm, natural reply for the current turn.
 
-    V4: adds more intentional variety to the follow-up questions (a small
-    pool per emotion instead of one fixed line) and layers in a soft bridge
-    toward real human connection when an explicit isolation signal was
-    detected — never as an alert, always as one gentle, optional line added
-    to the normal reply, on top of V2/V3's continuity and question logic.
+    V4: adds follow-up question variety and a soft bridge toward real human
+    connection when an isolation signal was detected — never an alert.
+    V5: when that signal keeps returning across days, the bridge shifts from
+    "this sounds hard" to "I've noticed this comes back", still just an
+    observation with an open invitation, never an instruction.
     """
 
     # V2: occasionally use the person's name past the opening turn so it reads
@@ -241,6 +242,14 @@ def construir_respuesta(texto_usuario: str, nombre: str, emocion: str, turno: in
         "I'm glad you're telling me this — it might also help to say it out loud to someone in your life.",
     ]
 
+    # V5: same bridge, but it names the repetition instead of reacting to a
+    # single moment. It states what was noticed and leaves the decision open.
+    frases_puente_recurrente = [
+        "I've noticed this feeling of having no one to talk to has come up a few times over the past couple of weeks. It might be worth letting someone in your life hear it too, if that feels right.",
+        "This isn't the first time lately you've mentioned feeling on your own with this. I'm glad you keep telling me, and I wonder if there's someone who could hear it from you as well.",
+        "Over the last few days this has kept coming back. I'm here for it, and it could also mean something to say it out loud to someone close to you.",
+    ]
+
     # V2: acknowledges the thread instead of resetting when the same
     # feeling has already come up earlier in this same chat session
     frases_continuidad = [
@@ -259,9 +268,11 @@ def construir_respuesta(texto_usuario: str, nombre: str, emocion: str, turno: in
         base += " " + random.choice(preguntas[emocion])
 
     # V4: the bridge is additive, on top of whatever was already built above —
-    # it never replaces the emotional response itself
+    # it never replaces the emotional response itself. V5 picks the recurring
+    # wording when the isolation signal has shown up across several days.
     if aislamiento:
-        base += " " + random.choice(frases_puente)
+        pool_puente = frases_puente_recurrente if puente_recurrente else frases_puente
+        base += " " + random.choice(pool_puente)
 
     return base, emocion
 
@@ -433,11 +444,15 @@ if enviado and texto_usuario.strip():
     # and it hasn't been shown in the last few turns
     aislamiento_detectado = detectar_aislamiento(contenido)
     mostrar_puente = False
+    puente_recurrente = False
     if aislamiento_detectado:
         ultimo_puente = st.session_state["ultimo_turno_puente"]
         if ultimo_puente is None or (st.session_state["turnos_usuario"] - ultimo_puente) >= 3:
             mostrar_puente = True
             st.session_state["ultimo_turno_puente"] = st.session_state["turnos_usuario"]
+
+            # V5: look back across saved sessions to see if this keeps returning
+            puente_recurrente = hay_patron_aislamiento(get_entries())
 
     # Build Noviembre's reply for this turn
     respuesta, emocion_respuesta = construir_respuesta(
@@ -447,6 +462,7 @@ if enviado and texto_usuario.strip():
         st.session_state["turnos_usuario"],
         continuidad,
         mostrar_puente,
+        puente_recurrente,
     )
 
     # Log Noviembre's reply in the session chat history
