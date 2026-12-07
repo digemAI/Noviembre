@@ -71,7 +71,10 @@ def detectar_emocion(texto: str) -> str:
         "i've been thinking", "i have been thinking", "i realize", "i think that",
         "reflecting", "i started thinking", "it made me think",
         "he estado pensando", "he pensado", "me doy cuenta", "creo que",
-        "reflexionando", "me puse a pensar"
+        "reflexionando", "me puse a pensar",
+        "estuve pensando", "estoy pensando", "no dejo de pensar", "pienso mucho",
+        "me di cuenta", "me pregunto", "reflexionar", "reflexion",
+        "me hace pensar", "me hizo pensar", "ultimamente pienso"
     ]
     palabras_metas = [
     "i want to achieve",
@@ -94,6 +97,10 @@ def detectar_emocion(texto: str) -> str:
     "quiero hacer", "quiero ganar", "quiero ahorrar", "pienso ahorrar",
     "de aqui a fin de ano", "de aqui a fin de mes", "ahorrar 100 mil",
     "hacer 100 mil", "juntar 100 mil", "ahorrar cien mil",
+    "quiero conseguir", "quiero aprender", "quiero ser", "quiero mejorar",
+    "quiero bajar", "quiero empezar", "quiero cumplir", "quiero tener",
+    "mi sueno", "mi plan", "mi proposito", "tengo como objetivo",
+    "voy a lograr", "voy a conseguir", "este ano quiero",
     ]
     palabras_momento = [
         "today something happened", "yesterday was", "it marked me",
@@ -310,13 +317,14 @@ st.markdown(
     margin-top: 2rem;
 }
 
-/* base bubble */
+/* base bubble: explicit text color so it stays readable in Streamlit's light theme too */
 .bubble {
     padding: 0.7rem 1rem;
     border-radius: 1rem;
     margin: 0.3rem 0;
     max-width: 70%;
     font-size: 0.95rem;
+    color: #ffffff;
 }
 
 /* user */
