@@ -98,21 +98,32 @@ def detectar_emocion(texto: str) -> str:
 
 
 def detectar_aislamiento(texto: str) -> bool:
-    """Flag explicit statements of having no one to talk to.
+    """Flag explicit statements of having no one to talk to, in English or Spanish.
 
     V4: separate from emotion detection on purpose — sadness/loneliness
     words already route to the "sadness" category, this only catches
     the stronger, more literal signal that triggers the soft bridge
     toward real human connection.
     """
-    t = texto.lower()
+    t = _normalizar(texto)
 
+    # Spanish phrases are written without accents because the text is
+    # normalized above, so "con quién" and "con quien" match alike
     frases_aislamiento = [
         "no one to talk to", "nobody to talk to", "no one to talk with",
         "i have no one", "i have nobody", "i don't have anyone",
         "no friends", "i don't have any friends", "everyone left me",
         "no one understands me", "i feel so alone", "completely alone",
         "i'm isolated", "i feel isolated",
+        "no tengo con quien hablar", "no tengo a nadie", "no tengo nadie",
+        "nadie con quien hablar", "no hay nadie con quien hablar",
+        "no tengo amigos", "no tengo ningun amigo", "todos me dejaron",
+        "me dejaron solo", "me dejaron sola", "nadie me entiende",
+        "nadie me escucha", "estoy completamente solo", "estoy completamente sola",
+        "me siento muy solo", "me siento muy sola", "me siento aislado",
+        "me siento aislada", "estoy aislado", "estoy aislada",
+        "no tengo a quien contarle", "no tengo a quien recurrir",
+        "no tengo con quien desahogarme",
     ]
 
     return any(f in t for f in frases_aislamiento)
