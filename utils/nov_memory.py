@@ -1,5 +1,6 @@
 import json
 import os
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -51,17 +52,48 @@ def backup_if_exists():
 
 
 def append_entry(entry):
-    """Stamp the given entry dict with a timestamp and store it in memory."""
+    """Stamp the given entry dict with an id and a timestamp and store it in memory."""
     backup_if_exists()
     data = load_memory()
 
-    # Copy so the caller's dict isn't mutated, then stamp the time
+    # Copy so the caller's dict isn't mutated, then stamp the id and the time
     entry = dict(entry)
+    entry["id"] = uuid.uuid4().hex
     entry["timestamp"] = _now()
 
     # Add the new entry and persist the full memory back to disk
     data["entries"].append(entry)
     save_memory(data)
+
+
+def update_entry(entry_id, new_text, extra_fields=None):
+    """Replace an entry's text, keeping the original and stamping the edit time.
+
+    Return (section, previous_text) when the entry exists, otherwise None.
+    """
+    backup_if_exists()
+    data = load_memory()
+
+    for entry in data["entries"]:
+        if entry.get("id") != entry_id:
+            continue
+
+        previous_text = entry.get("text")
+
+        # Keep only the very first version, so repeated edits never erase what was written first
+        entry.setdefault("original_text", previous_text)
+
+        entry["text"] = new_text
+        entry["edited_at"] = _now()
+
+        # Apply anything recalculated from the new text, like the detected emotion
+        if extra_fields:
+            entry.update(extra_fields)
+
+        save_memory(data)
+        return entry.get("section"), previous_text
+
+    return None
 
 
 def get_entries(section=None):
