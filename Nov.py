@@ -1,9 +1,9 @@
 import streamlit as st
 import random
-import unicodedata
 from utils.sqlite_store import init_db, insertar
 from utils.nov_memory import append_entry, get_entries
 from utils.nov_patterns import hay_patron_aislamiento
+from utils.nov_detection import detectar_emocion, detectar_aislamiento
 
 
 # Set page title, icon, and prepare the SQLite database
@@ -35,123 +35,6 @@ if "ultimo_turno_puente" not in st.session_state:
     st.session_state["ultimo_turno_puente"] = None
 
 
-def _normalizar(texto: str) -> str:
-    """Lowercase the text and strip accents so "triste", "Triste" and "tríste" match alike."""
-    texto = unicodedata.normalize("NFD", texto.lower())
-    return "".join(c for c in texto if unicodedata.category(c) != "Mn")
-
-
-def detectar_emocion(texto: str) -> str:
-    """Classify free text (English or Spanish) into an emotion category using keyword matching."""
-    t = _normalizar(texto)
-
-    # Spanish keywords sit next to the English ones, written without accents
-    # because the text is normalized above. Short words that hide inside
-    # others ("solo", "sola" in "consola") are avoided on purpose.
-    palabras_alegria = [
-        "happy", "glad", "cheerful", "excited", "thrilled", "in love",
-        "i love", "i like", "great day", "good day", "wonderful day",
-        "feliz", "contento", "contenta", "alegre", "me emociona", "emocionado",
-        "emocionada", "me ilusiona", "enamorado", "enamorada", "me gusta",
-        "me encanta", "gran dia", "buen dia"
-    ]
-    palabras_tristeza = [
-        "sad", "cried", "crying", "hurts", "death", "died", "lost", "i lost",
-        "i miss", "missing", "empty", "nostalgia", "alone", "lonely", "loneliness",
-        "triste", "llore", "llorando", "me duele", "muerte", "murio", "perdi",
-        "extrano", "vacio", "nostalgia", "soledad", "estoy solo", "estoy sola",
-        "me siento solo", "me siento sola", "depresion", "deprimido", "deprimida"
-    ]
-    palabras_ira = [
-        "angry", "mad", "hate", "furious", "fed up", "annoyed", "rage", "pissed off",
-        "enojo", "enojado", "enojada", "odio", "coraje", "harto", "harta",
-        "molesto", "molesta", "rabia"
-    ]
-    palabras_reflexion = [
-        "i've been thinking", "i have been thinking", "i realize", "i think that",
-        "reflecting", "i started thinking", "it made me think",
-        "he estado pensando", "he pensado", "me doy cuenta", "creo que",
-        "reflexionando", "me puse a pensar",
-        "estuve pensando", "estoy pensando", "no dejo de pensar", "pienso mucho",
-        "me di cuenta", "me pregunto", "reflexionar", "reflexion",
-        "me hace pensar", "me hizo pensar", "ultimamente pienso"
-    ]
-    palabras_metas = [
-    "i want to achieve",
-    "my objective",
-    "my goal",
-    "goal is",
-    "i plan to",
-    "i'm planning to",
-    "i want to do",
-    "i want to earn",
-    "i want to save",
-    "planning to save",
-    "by the end of the year",
-    "by the end of the month",
-    "save 100k",
-    "make 100k",
-    "put together 100k",
-    "save a hundred thousand",
-    "quiero lograr", "mi objetivo", "mi meta", "meta es", "planeo",
-    "quiero hacer", "quiero ganar", "quiero ahorrar", "pienso ahorrar",
-    "de aqui a fin de ano", "de aqui a fin de mes", "ahorrar 100 mil",
-    "hacer 100 mil", "juntar 100 mil", "ahorrar cien mil",
-    "quiero conseguir", "quiero aprender", "quiero ser", "quiero mejorar",
-    "quiero bajar", "quiero empezar", "quiero cumplir", "quiero tener",
-    "mi sueno", "mi plan", "mi proposito", "tengo como objetivo",
-    "voy a lograr", "voy a conseguir", "este ano quiero",
-    ]
-    palabras_momento = [
-        "today something happened", "yesterday was", "it marked me",
-        "it surprised me", "something happened", "happened today",
-        "hoy paso", "ayer fue", "me marco", "me sorprendio", "paso algo"
-    ]
-
-    # Check categories in priority order, most emotionally urgent first
-    for w in palabras_ira:
-        if w in t:
-            return "anger"
-    for w in palabras_tristeza:
-        if w in t:
-            return "sadness"
-    for w in palabras_alegria:
-        if w in t:
-            return "joy"
-    for w in palabras_metas:
-        if w in t:
-            return "goal"
-    for w in palabras_reflexion:
-        if w in t:
-            return "reflection"
-    for w in palabras_momento:
-        if w in t:
-            return "moment"
-
-    return "neutral"
-
-
-def detectar_aislamiento(texto: str) -> bool:
-    """Flag explicit statements of having no one to talk to.
-
-    V4: separate from emotion detection on purpose — sadness/loneliness
-    words already route to the "sadness" category, this only catches
-    the stronger, more literal signal that triggers the soft bridge
-    toward real human connection.
-    """
-    t = texto.lower()
-
-    frases_aislamiento = [
-        "no one to talk to", "nobody to talk to", "no one to talk with",
-        "i have no one", "i have nobody", "i don't have anyone",
-        "no friends", "i don't have any friends", "everyone left me",
-        "no one understands me", "i feel so alone", "completely alone",
-        "i'm isolated", "i feel isolated",
-    ]
-
-    return any(f in t for f in frases_aislamiento)
-
-
 def emocion_a_icono(emocion: str) -> str:
     """Map a detected emotion to its header icon color."""
     mapa = {
@@ -164,6 +47,24 @@ def emocion_a_icono(emocion: str) -> str:
         "neutral": "🟣"
     }
     return mapa.get(emocion, "🟣")
+
+
+# V4: soft, optional bridge toward real human connection — always framed
+# as an invitation, never as an alert. This exists specifically so the
+# attachment builds toward people in the person's life, not toward the app.
+FRASES_PUENTE = [
+    "This also sounds like something worth bringing up with someone close to you, if that feels right.",
+    "For what it's worth, this could be something worth talking through with someone you trust too, not just here.",
+    "I'm glad you're telling me this — it might also help to say it out loud to someone in your life.",
+]
+
+# V5: same bridge, but it names the repetition instead of reacting to a
+# single moment. It states what was noticed and leaves the decision open.
+FRASES_PUENTE_RECURRENTE = [
+    "I've noticed this feeling of having no one to talk to has come up a few times over the past couple of weeks. It might be worth letting someone in your life hear it too, if that feels right.",
+    "This isn't the first time lately you've mentioned feeling on your own with this. I'm glad you keep telling me, and I wonder if there's someone who could hear it from you as well.",
+    "Over the last few days this has kept coming back. I'm here for it, and it could also mean something to say it out loud to someone close to you.",
+]
 
 
 def construir_respuesta(texto_usuario: str, nombre: str, emocion: str, turno: int, continuidad: bool = False, aislamiento: bool = False, puente_recurrente: bool = False):
@@ -183,11 +84,17 @@ def construir_respuesta(texto_usuario: str, nombre: str, emocion: str, turno: in
 
     # First turn always opens space rather than reacting to emotion
     if turno == 1:
-        return (
+        apertura = (
             f"Would you like to tell me a bit more about that{nombre_frase}? "
-            "We can take it apart slowly, no rush.",
-            "neutral",
+            "We can take it apart slowly, no rush."
         )
+
+        # The bridge must not be lost just because the signal came in the very first message
+        if aislamiento:
+            pool_puente = FRASES_PUENTE_RECURRENTE if puente_recurrente else FRASES_PUENTE
+            apertura += " " + random.choice(pool_puente)
+
+        return apertura, "neutral"
 
     # V2: four varied replies per emotion instead of V1's two, cutting down
     # on repetition and generic phrasing across a longer conversation
@@ -265,23 +172,6 @@ def construir_respuesta(texto_usuario: str, nombre: str, emocion: str, turno: in
         ],
     }
 
-    # V4: soft, optional bridge toward real human connection — always framed
-    # as an invitation, never as an alert. This exists specifically so the
-    # attachment builds toward people in the person's life, not toward the app.
-    frases_puente = [
-        "This also sounds like something worth bringing up with someone close to you, if that feels right.",
-        "For what it's worth, this could be something worth talking through with someone you trust too, not just here.",
-        "I'm glad you're telling me this — it might also help to say it out loud to someone in your life.",
-    ]
-
-    # V5: same bridge, but it names the repetition instead of reacting to a
-    # single moment. It states what was noticed and leaves the decision open.
-    frases_puente_recurrente = [
-        "I've noticed this feeling of having no one to talk to has come up a few times over the past couple of weeks. It might be worth letting someone in your life hear it too, if that feels right.",
-        "This isn't the first time lately you've mentioned feeling on your own with this. I'm glad you keep telling me, and I wonder if there's someone who could hear it from you as well.",
-        "Over the last few days this has kept coming back. I'm here for it, and it could also mean something to say it out loud to someone close to you.",
-    ]
-
     # V2: acknowledges the thread instead of resetting when the same
     # feeling has already come up earlier in this same chat session
     frases_continuidad = [
@@ -303,7 +193,7 @@ def construir_respuesta(texto_usuario: str, nombre: str, emocion: str, turno: in
     # it never replaces the emotional response itself. V5 picks the recurring
     # wording when the isolation signal has shown up across several days.
     if aislamiento:
-        pool_puente = frases_puente_recurrente if puente_recurrente else frases_puente
+        pool_puente = FRASES_PUENTE_RECURRENTE if puente_recurrente else FRASES_PUENTE
         base += " " + random.choice(pool_puente)
 
     return base, emocion
@@ -444,7 +334,7 @@ st.markdown("</div>", unsafe_allow_html=True)
 # Message input
 with st.form("chat_form", clear_on_submit=True):
     texto_usuario = st.text_input(
-        label="",
+        label="Message",
         placeholder="Write here whatever you'd like to share...",
         label_visibility="collapsed",
     )
