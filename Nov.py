@@ -1,3 +1,4 @@
+import html
 import streamlit as st
 import random
 from utils.sqlite_store import init_db, insertar
@@ -275,7 +276,8 @@ def mostrar_burbuja(texto: str, role: str, emocion: str = "neutral"):
         css_class = "bubble user-bubble"
     else:
         css_class = f"bubble bot-{emocion}"
-    st.markdown(f"<div class='{css_class}'>{texto}</div>", unsafe_allow_html=True)
+    # Escape the text: it comes from the person typing, and it is rendered as HTML
+    st.markdown(f"<div class='{css_class}'>{html.escape(texto)}</div>", unsafe_allow_html=True)
 
 
 # Ask for the user's name first if we don't have it yet
@@ -307,7 +309,8 @@ if st.session_state["nombre"] is None:
 nombre = st.session_state["nombre"]
 icono_actual = st.session_state["logo_icon"]
 
-subtitle = f"{nombre}, it's good to see you again. How was your day?"
+# The name is typed by the person and rendered as HTML, so it gets escaped
+subtitle = f"{html.escape(nombre)}, it's good to see you again. How was your day?"
 
 st.markdown(
     f"""
