@@ -1,3 +1,4 @@
+import re
 import unicodedata
 
 
@@ -7,58 +8,56 @@ def _normalizar(texto: str) -> str:
     return "".join(c for c in texto if unicodedata.category(c) != "Mn")
 
 
-def detectar_emocion(texto: str) -> str:
-    """Classify free text (English or Spanish) into an emotion category using keyword matching."""
-    t = _normalizar(texto)
+def _compilar(frases):
+    """Build one regex that matches any phrase only as whole words.
 
-    # Spanish keywords sit next to the English ones, written without accents
-    # because the text is normalized above. Short words that hide inside
-    # others ("solo", "sola" in "consola") are avoided on purpose.
-    palabras_alegria = [
-        "happy", "glad", "cheerful", "excited", "thrilled", "in love",
-        "i love", "i like", "great day", "good day", "wonderful day",
-        "feliz", "contento", "contenta", "alegre", "me emociona", "emocionado",
-        "emocionada", "me ilusiona", "enamorado", "enamorada", "me gusta",
-        "me encanta", "gran dia", "buen dia"
-    ]
-    palabras_tristeza = [
-        "sad", "cried", "crying", "hurts", "death", "died", "lost", "i lost",
-        "i miss", "missing", "empty", "nostalgia", "alone", "lonely", "loneliness",
-        "triste", "llore", "llorando", "me duele", "muerte", "murio", "perdi",
-        "extrano", "vacio", "nostalgia", "soledad", "estoy solo", "estoy sola",
-        "me siento solo", "me siento sola", "depresion", "deprimido", "deprimida"
-    ]
-    palabras_ira = [
-        "angry", "mad", "hate", "furious", "fed up", "annoyed", "rage", "pissed off",
-        "enojo", "enojado", "enojada", "odio", "coraje", "harto", "harta",
-        "molesto", "molesta", "rabia"
-    ]
-    palabras_reflexion = [
-        "i've been thinking", "i have been thinking", "i realize", "i think that",
-        "reflecting", "i started thinking", "it made me think",
-        "he estado pensando", "he pensado", "me doy cuenta", "creo que",
-        "reflexionando", "me puse a pensar",
-        "estuve pensando", "estoy pensando", "no dejo de pensar", "pienso mucho",
-        "me di cuenta", "me pregunto", "reflexionar", "reflexion",
-        "me hace pensar", "me hizo pensar", "ultimamente pienso"
-    ]
-    palabras_metas = [
-    "i want to achieve",
-    "my objective",
-    "my goal",
-    "goal is",
-    "i plan to",
-    "i'm planning to",
-    "i want to do",
-    "i want to earn",
-    "i want to save",
-    "planning to save",
-    "by the end of the year",
-    "by the end of the month",
-    "save 100k",
-    "make 100k",
-    "put together 100k",
-    "save a hundred thousand",
+    Word boundaries keep short keywords from firing inside longer words:
+    "mad" no longer matches "made", "hate" no longer matches "whatever",
+    and "rage" no longer matches "courage".
+    """
+    alternativas = "|".join(re.escape(f) for f in frases)
+    return re.compile(rf"\b(?:{alternativas})\b")
+
+
+# Spanish keywords sit next to the English ones, written without accents
+# because the text is normalized before matching.
+_ALEGRIA = _compilar([
+    "happy", "glad", "cheerful", "excited", "thrilled", "in love",
+    "i love", "i like", "great day", "good day", "wonderful day",
+    "feliz", "contento", "contenta", "alegre", "me emociona", "emocionado",
+    "emocionada", "me ilusiona", "enamorado", "enamorada", "me gusta",
+    "me encanta", "gran dia", "buen dia",
+])
+
+_TRISTEZA = _compilar([
+    "sad", "cried", "crying", "hurts", "death", "died", "lost", "i lost",
+    "i miss", "missing", "empty", "nostalgia", "alone", "lonely", "loneliness",
+    "triste", "llore", "llorando", "me duele", "muerte", "murio", "perdi",
+    "extrano", "vacio", "soledad", "estoy solo", "estoy sola",
+    "me siento solo", "me siento sola", "depresion", "deprimido", "deprimida",
+])
+
+_IRA = _compilar([
+    "angry", "mad", "hate", "furious", "fed up", "annoyed", "rage", "pissed off",
+    "enojo", "enojado", "enojada", "odio", "coraje", "harto", "harta",
+    "molesto", "molesta", "rabia",
+])
+
+_REFLEXION = _compilar([
+    "i've been thinking", "i have been thinking", "i realize", "i think that",
+    "reflecting", "i started thinking", "it made me think",
+    "he estado pensando", "he pensado", "me doy cuenta", "creo que",
+    "reflexionando", "me puse a pensar",
+    "estuve pensando", "estoy pensando", "no dejo de pensar", "pienso mucho",
+    "me di cuenta", "me pregunto", "reflexionar", "reflexion",
+    "me hace pensar", "me hizo pensar", "ultimamente pienso",
+])
+
+_METAS = _compilar([
+    "i want to achieve", "my objective", "my goal", "goal is", "i plan to",
+    "i'm planning to", "i want to do", "i want to earn", "i want to save",
+    "planning to save", "by the end of the year", "by the end of the month",
+    "save 100k", "make 100k", "put together 100k", "save a hundred thousand",
     "quiero lograr", "mi objetivo", "mi meta", "meta es", "planeo",
     "quiero hacer", "quiero ganar", "quiero ahorrar", "pienso ahorrar",
     "de aqui a fin de ano", "de aqui a fin de mes", "ahorrar 100 mil",
@@ -67,32 +66,51 @@ def detectar_emocion(texto: str) -> str:
     "quiero bajar", "quiero empezar", "quiero cumplir", "quiero tener",
     "mi sueno", "mi plan", "mi proposito", "tengo como objetivo",
     "voy a lograr", "voy a conseguir", "este ano quiero",
-    ]
-    palabras_momento = [
-        "today something happened", "yesterday was", "it marked me",
-        "it surprised me", "something happened", "happened today",
-        "hoy paso", "ayer fue", "me marco", "me sorprendio", "paso algo"
-    ]
+])
 
-    # Check categories in priority order, most emotionally urgent first
-    for w in palabras_ira:
-        if w in t:
-            return "anger"
-    for w in palabras_tristeza:
-        if w in t:
-            return "sadness"
-    for w in palabras_alegria:
-        if w in t:
-            return "joy"
-    for w in palabras_metas:
-        if w in t:
-            return "goal"
-    for w in palabras_reflexion:
-        if w in t:
-            return "reflection"
-    for w in palabras_momento:
-        if w in t:
-            return "moment"
+_MOMENTO = _compilar([
+    "today something happened", "yesterday was", "it marked me",
+    "it surprised me", "something happened", "happened today",
+    "hoy paso", "ayer fue", "me marco", "me sorprendio", "paso algo",
+])
+
+# Check categories in priority order, most emotionally urgent first
+_CATEGORIAS = [
+    ("anger", _IRA),
+    ("sadness", _TRISTEZA),
+    ("joy", _ALEGRIA),
+    ("goal", _METAS),
+    ("reflection", _REFLEXION),
+    ("moment", _MOMENTO),
+]
+
+# Spanish phrases are written without accents because the text is
+# normalized before matching, so "con quién" and "con quien" match alike
+_AISLAMIENTO = _compilar([
+    "no one to talk to", "nobody to talk to", "no one to talk with",
+    "i have no one", "i have nobody", "i don't have anyone",
+    "no friends", "i don't have any friends", "everyone left me",
+    "no one understands me", "i feel so alone", "completely alone",
+    "i'm isolated", "i feel isolated",
+    "no tengo con quien hablar", "no tengo a nadie", "no tengo nadie",
+    "nadie con quien hablar", "no hay nadie con quien hablar",
+    "no tengo amigos", "no tengo ningun amigo", "todos me dejaron",
+    "me dejaron solo", "me dejaron sola", "nadie me entiende",
+    "nadie me escucha", "estoy completamente solo", "estoy completamente sola",
+    "me siento muy solo", "me siento muy sola", "me siento aislado",
+    "me siento aislada", "estoy aislado", "estoy aislada",
+    "no tengo a quien contarle", "no tengo a quien recurrir",
+    "no tengo con quien desahogarme",
+])
+
+
+def detectar_emocion(texto: str) -> str:
+    """Classify free text (English or Spanish) into an emotion category using keyword matching."""
+    t = _normalizar(texto)
+
+    for emocion, patron in _CATEGORIAS:
+        if patron.search(t):
+            return emocion
 
     return "neutral"
 
@@ -105,25 +123,4 @@ def detectar_aislamiento(texto: str) -> bool:
     the stronger, more literal signal that triggers the soft bridge
     toward real human connection.
     """
-    t = _normalizar(texto)
-
-    # Spanish phrases are written without accents because the text is
-    # normalized above, so "con quién" and "con quien" match alike
-    frases_aislamiento = [
-        "no one to talk to", "nobody to talk to", "no one to talk with",
-        "i have no one", "i have nobody", "i don't have anyone",
-        "no friends", "i don't have any friends", "everyone left me",
-        "no one understands me", "i feel so alone", "completely alone",
-        "i'm isolated", "i feel isolated",
-        "no tengo con quien hablar", "no tengo a nadie", "no tengo nadie",
-        "nadie con quien hablar", "no hay nadie con quien hablar",
-        "no tengo amigos", "no tengo ningun amigo", "todos me dejaron",
-        "me dejaron solo", "me dejaron sola", "nadie me entiende",
-        "nadie me escucha", "estoy completamente solo", "estoy completamente sola",
-        "me siento muy solo", "me siento muy sola", "me siento aislado",
-        "me siento aislada", "estoy aislado", "estoy aislada",
-        "no tengo a quien contarle", "no tengo a quien recurrir",
-        "no tengo con quien desahogarme",
-    ]
-
-    return any(f in t for f in frases_aislamiento)
+    return bool(_AISLAMIENTO.search(_normalizar(texto)))
