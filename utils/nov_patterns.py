@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from collections import Counter
 from datetime import date, datetime, timedelta
 
@@ -11,6 +13,44 @@ _NORMALIZAR = {
     "happy": "joy",
     "sad": "sadness",
 }
+
+
+# Words that carry no theme on their own, in Spanish and English. Written
+# without accents because words are normalized before they are compared.
+_PALABRAS_VACIAS = set("""
+algo alguien algun alguna algunas alguno algunos ahora aqui asi aun aunque ayer
+bien cada casi como con contra cosa cosas cuando cual cuales dar dia dias
+despues donde dijo dos entonces entre era eran esa ese eso esas esos esta estaba
+estan estas este esto estos estoy estuvo forma fue fui haber hace hacer hago
+hasta hay hecho hizo hoy lugar mas mejor menos mientras mismo misma modo mucha
+mucho muchas muchos muy nada nadie nunca otra otras otro otros para pero poco
+poder podria porque pues quedo quiero quien quienes siempre siento sido sino
+sobre solo tambien tampoco tanto tener tengo tenia tiene tipo todas todo todos
+vamos vemos veces veo vez voy
+about after again also always because been before being between both could did
+does doing done dont down each even ever feel felt from have having just like
+more most much need never only other over really should some still such than
+that their them then there these they thing things think this those today
+very want were what when where which while with would yesterday your
+""".split())
+
+# A word has to show up in at least this many different entries to count as one that comes back
+MINIMO_ENTRADAS_PALABRA = 3
+
+
+def _normalizar(texto):
+    """Lowercase and strip accents, so "Trabajo" and "trabájo" count as one word."""
+    texto = unicodedata.normalize("NFD", texto.lower())
+    return "".join(c for c in texto if unicodedata.category(c) != "Mn")
+
+
+def _raiz(palabra):
+    """Fold plurals together ("gastos" and "gasto") with a light plural strip."""
+    if len(palabra) > 5 and palabra.endswith("es"):
+        return palabra[:-2]
+    if len(palabra) > 4 and palabra.endswith("s"):
+        return palabra[:-1]
+    return palabra
 
 
 def _fecha(entry):
@@ -89,6 +129,43 @@ def temas_repetidos(entries, minimo=2):
         for tag, n in veces.most_common()
         if n >= minimo
     ]
+
+
+def palabras_que_vuelven(entries, minimo=MINIMO_ENTRADAS_PALABRA, limite=8):
+    """Return the words that come back across several different entries.
+
+    This is only counting what the person wrote: no labels and no
+    interpretation. A word counts once per entry, however many times that
+    entry repeats it. Each result is (word as it was written, entries, sections).
+    """
+    entradas_por_raiz = Counter()
+    secciones = {}
+    escritas = {}
+
+    for e in entries:
+        texto = e.get("text")
+        if not isinstance(texto, str):
+            continue
+
+        vistas = set()
+        for palabra in re.findall(r"[^\W\d_]+", texto.lower()):
+            plana = _normalizar(palabra)
+            if len(plana) < 4 or plana in _PALABRAS_VACIAS:
+                continue
+
+            raiz = _raiz(plana)
+            escritas.setdefault(raiz, Counter())[palabra] += 1
+            if raiz in vistas:
+                continue
+            vistas.add(raiz)
+            entradas_por_raiz[raiz] += 1
+            secciones.setdefault(raiz, set()).add(e.get("section", "entry"))
+
+    return [
+        (escritas[raiz].most_common(1)[0][0], n, sorted(secciones[raiz]))
+        for raiz, n in entradas_por_raiz.most_common()
+        if n >= minimo
+    ][:limite]
 
 
 def dias_con_aislamiento(entries, hoy=None, ventana_dias=VENTANA_DIAS):
