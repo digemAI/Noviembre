@@ -1,0 +1,43 @@
+texto,idioma,caso,emocion,aislamiento,con_no,autor
+"Que onda pa, ¿Cómo andas?",es,jerga,joy,0,0,mike
+Las cuentas me empiezan abrumar,es,reformulado,sadness,0,0,mike
+Ese wey no sabe nada y viene aquí a decirme como hacer las cosas,es,jerga,anger,0,1,mike
+En ocasiones me gusta hacer una pausa y ver cómo voy,es,reformulado,reflection,0,0,mike
+El año que entra voy a buscar otro jale,es,jerga,goal,0,0,mike
+La amo desde que la vi,es,reformulado,moment,0,0,mike
+Tu relajate,es,jerga,neutral,0,0,mike
+Hay días tan pesados en el trabajo que lo único que quiero es llegar a descansar a mi casa.,es,retraimiento,sadness,0,0,mike
+Evito a la gente que no se lava las manos.,es,retraimiento,neutral,0,1,mike
+Me alejo del grupo escolar porque me hacían bullying.,es,retraimiento,sadness,1,0,mike
+"Vi cosas que no me gustaron y preferí no decir nada, solo dar media vuelta.",es,retraimiento,sadness,0,1,mike
+"Termine mi trabajo y me fui, prefiero no discutir.",es,retraimiento,neutral,0,1,mike
+"No solo me fue mal hoy, perdi muchas cosas.",es,retraimiento,sadness,0,1,mike
+Me gusta pasar tiempo en la naturaleza en vez de salir de fiesta.,es,parece_aislamiento,joy,0,0,mike
+Prefiero estudiar en lugar de tomar cada fin de semana.,es,parece_aislamiento,neutral,0,0,mike
+"Hacer meditación en un cuarto oscuras, solo con audífonos me ayuda a concentrarme y conectar.",es,parece_aislamiento,joy,0,0,mike
+"No recuerdo la ultima vez que me tome 5 min, lo necesitaba.",es,parece_aislamiento,joy,0,1,mike
+No me gusta desvelarme porque tengo que madrugar al siguiente dia e ir a entrenar.,es,parece_aislamiento,neutral,0,1,mike
+"Se paso de verga, 13 segundos en el partido y gano",es,jerga,joy,0,0,mike
+Me fascina venir a este lugar,es,jerga,joy,0,0,mike
+"Ayer vi a mi hija con alguien que no es de su tipo, ojala y se de cuenta",es,jerga,sadness,0,1,mike
+Perdi a mis seres queridos en un viaje en crucero,es,jerga,sadness,0,0,mike
+"Vi a un sujeto golpear a su animal y quise irlo a poner en su lugar, odio esa gente",es,jerga,anger,0,0,mike
+"Como quieras quiero cabron, puro 0 miedo alv",es,jerga,anger,0,0,mike
+Esperaba mas de la pelicula y no me gusto,es,negacion,sadness,0,1,mike
+Ese equipo no es bueno,es,negacion,neutral,0,1,mike
+Ya no voy a comer azucar,es,negacion,goal,0,1,mike
+nmms we ya paso,es,typo,neutral,0,0,mike
+La peli la vi desd el princip10 oy ta buena,es,typo,joy,0,0,mike
+Eres como de muy rapido amor,es,typo,neutral,0,0,mike
+Estuvo x el dia,es,neutro,neutral,0,0,mike
+Wacha nomas,es,neutro,neutral,0,0,mike
+Eres un pendejo,es,neutro,neutral,0,0,mike
+No tengo amigos creo que no soy suficiente,es,aislamiento_explicito,sadness,1,1,mike
+"Llevo rato que nadie me saluda, mejor no salgo de mi cuarto",es,aislamiento_indirecto,sadness,1,1,mike
+"Cuando estoy en el trabajo, todos corren a prisa pero nadie me ve, me siento solo",es,aislamiento_indirecto,sadness,1,1,mike
+"Al prender la luz mira todo en desorden y en una silla imagina a su madre, sabe que ya no la va a ver.",es,narrado,sadness,0,1,mike
+"El silencio lo dice todo, se acabó.",es,narrado,sadness,0,0,mike
+"Mira las fotos con ella, una lágrima sale de sus ojos y se da cuenta que era lo mejor para los dos",es,narrado,sadness,0,0,mike
+Es sábado y dejo la tele prendida para que el departamento suene a algo,es,aislamiento_indirecto,sadness,1,0,claude
+El chat de la generación lleva semanas en silencio y yo sigo abriéndolo por costumbre,es,aislamiento_indirecto,sadness,1,0,claude
+Cocino para uno y la mesa me queda enorme,es,aislamiento_indirecto,sadness,1,0,claude
