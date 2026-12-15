@@ -19,6 +19,30 @@ def _compilar(frases):
     return re.compile(rf"\b(?:{alternativas})\b")
 
 
+# Words that flip a keyword when they come right before it: "no estoy triste",
+# "ya no me siento aislado", "I'm not happy". Written without accents.
+_NEGADORES = {
+    "no", "nunca", "jamas", "tampoco", "ni",
+    "not", "never", "don't", "dont", "isn't", "isnt", "aren't", "wasn't",
+    "didn't", "can't", "cannot", "won't", "no longer",
+}
+_VENTANA_NEGACION = 2  # how many words before the keyword are checked
+
+
+def _hay_coincidencia_sin_negar(patron, texto: str) -> bool:
+    """True if the pattern matches at least once without a negator just before it.
+
+    Only the stretch of text between the last punctuation mark and the match
+    is looked at, so "no, estoy feliz" is not negated by the comma-separated "no".
+    """
+    for m in patron.finditer(texto):
+        previo = re.split(r"[.,;:!?¿¡()]", texto[: m.start()])[-1]
+        palabras = previo.split()[-_VENTANA_NEGACION:]
+        if not any(p in _NEGADORES for p in palabras):
+            return True
+    return False
+
+
 # Spanish keywords sit next to the English ones, written without accents
 # because the text is normalized before matching.
 _ALEGRIA = _compilar([
@@ -109,7 +133,7 @@ def detectar_emocion(texto: str) -> str:
     t = _normalizar(texto)
 
     for emocion, patron in _CATEGORIAS:
-        if patron.search(t):
+        if _hay_coincidencia_sin_negar(patron, t):
             return emocion
 
     return "neutral"
@@ -121,6 +145,7 @@ def detectar_aislamiento(texto: str) -> bool:
     V4: separate from emotion detection on purpose — sadness/loneliness
     words already route to the "sadness" category, this only catches
     the stronger, more literal signal that triggers the soft bridge
-    toward real human connection.
+    toward real human connection. A negated match ("ya no me siento
+    aislado") does not count.
     """
-    return bool(_AISLAMIENTO.search(_normalizar(texto)))
+    return _hay_coincidencia_sin_negar(_AISLAMIENTO, _normalizar(texto))
