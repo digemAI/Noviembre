@@ -5,6 +5,7 @@ from utils.nov_patterns import (
     conteo_emociones,
     emocion_por_semana,
     temas_repetidos,
+    palabras_que_vuelven,
     dias_con_aislamiento,
     MINIMO_DIAS_AISLAMIENTO,
     VENTANA_DIAS,
@@ -41,9 +42,21 @@ for lunes, emocion, veces in semanas:
 
 st.divider()
 
+# Words that keep showing up in what was written, counted as they are
+palabras = palabras_que_vuelven(entradas)
+st.subheader("Words that come back")
+if palabras:
+    st.caption("Just a count of what you wrote, with no interpretation.")
+    for palabra, veces, secciones in palabras:
+        st.write(f"**{palabra}** · in {veces} entries, across {', '.join(secciones)}")
+else:
+    st.caption("No word has come back in three or more entries yet.")
+
+st.divider()
+
 # Tags that come back, and the places they appear in
 temas = temas_repetidos(entradas)
-st.subheader("Themes that come back")
+st.subheader("Themes you named")
 if temas:
     for tag, veces, secciones in temas:
         st.write(f"**{tag}** · {veces} times, in {', '.join(secciones)}")
