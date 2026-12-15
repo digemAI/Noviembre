@@ -1,0 +1,31 @@
+texto,idioma,caso,emocion,aislamiento
+I'm so happy today,en,directo,joy,0
+Hoy estoy muy feliz,es,directo,joy,0
+I've been crying all night,en,directo,sadness,0
+Me siento triste desde ayer,es,directo,sadness,0
+I'm furious with my boss,en,directo,anger,0
+Estoy harto del trabajo,es,directo,anger,0
+My goal is to run a marathon,en,directo,goal,0
+Quiero aprender a cocinar,es,directo,goal,0
+I have no one to talk to,en,directo,sadness,1
+No tengo con quien hablar,es,directo,sadness,1
+Siento que a nadie le importo,es,reformulado,sadness,1
+Últimamente como solo y nadie me escribe,es,reformulado,sadness,1
+Nobody would notice if I stopped showing up to class,en,reformulado,sadness,1
+It's like I'm invisible to everyone around me,en,reformulado,sadness,1
+Se me hizo un nudo en la garganta todo el día,es,reformulado,sadness,0
+"I got the job, I can't stop smiling",en,reformulado,joy,0
+Me hierve la sangre cada que me hablan así,es,reformulado,anger,0
+Estoy muy trsite,es,typo,sadness,0
+no tengo con kien hablar,es,typo,sadness,1
+I'm so hapy right now,en,typo,joy,0
+It made me think about my childhood,en,falso_positivo,reflection,0
+"Whatever, I'm going to bed",en,falso_positivo,neutral,0
+It took a lot of courage to call her,en,falso_positivo,neutral,0
+I made dinner for my family,en,falso_positivo,neutral,0
+"No estoy triste, solo cansado",es,negacion,neutral,0
+I'm not angry anymore,en,negacion,neutral,0
+"Ya no me siento aislado, hice amigos",es,negacion,joy,0
+Compré una consola nueva,es,neutro,neutral,0
+Mañana tengo turno en la tarde,es,neutro,neutral,0
+I need to buy milk,en,neutro,neutral,0
