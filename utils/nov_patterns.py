@@ -53,7 +53,7 @@ def _raiz(palabra):
     return palabra
 
 
-def _fecha(entry):
+def fecha_de_entrada(entry):
     """Return the entry's date, or None if its timestamp is missing or broken."""
     ts = entry.get("timestamp")
     if not isinstance(ts, str):
@@ -91,7 +91,7 @@ def emocion_por_semana(entries):
     """Return the most frequent emotion per week, newest week first."""
     semanas = {}
     for e in entries:
-        fecha = _fecha(e)
+        fecha = fecha_de_entrada(e)
         emocion = _emocion(e)
         if not fecha or not emocion:
             continue
@@ -131,6 +131,21 @@ def temas_repetidos(entries, minimo=2):
     ]
 
 
+def palabras_clave(texto):
+    """Return (root, word as written) for each word of a text that can carry a theme.
+
+    Short words, empty words and numbers are left out, and plurals fold into
+    one root, so "gastos" and "gasto" share a root.
+    """
+    resultado = []
+    for palabra in re.findall(r"[^\W\d_]+", texto.lower()):
+        plana = _normalizar(palabra)
+        if len(plana) < 4 or plana in _PALABRAS_VACIAS:
+            continue
+        resultado.append((_raiz(plana), palabra))
+    return resultado
+
+
 def palabras_que_vuelven(entries, minimo=MINIMO_ENTRADAS_PALABRA, limite=8):
     """Return the words that come back across several different entries.
 
@@ -148,12 +163,7 @@ def palabras_que_vuelven(entries, minimo=MINIMO_ENTRADAS_PALABRA, limite=8):
             continue
 
         vistas = set()
-        for palabra in re.findall(r"[^\W\d_]+", texto.lower()):
-            plana = _normalizar(palabra)
-            if len(plana) < 4 or plana in _PALABRAS_VACIAS:
-                continue
-
-            raiz = _raiz(plana)
+        for raiz, palabra in palabras_clave(texto):
             escritas.setdefault(raiz, Counter())[palabra] += 1
             if raiz in vistas:
                 continue
@@ -177,7 +187,7 @@ def dias_con_aislamiento(entries, hoy=None, ventana_dias=VENTANA_DIAS):
     for e in entries:
         if not e.get("isolation_signal"):
             continue
-        fecha = _fecha(e)
+        fecha = fecha_de_entrada(e)
         if fecha and desde <= fecha <= hoy:
             dias.add(fecha)
     return dias
