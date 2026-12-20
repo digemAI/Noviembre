@@ -1,419 +1,203 @@
-import html
 import streamlit as st
-import random
-from utils.sqlite_store import init_db, insertar
-from utils.nov_memory import append_entry, get_entries
-from utils.nov_patterns import hay_patron_aislamiento
-from utils.nov_detection import detectar_emocion, detectar_aislamiento
+from utils.sqlite_store import init_db
+from utils.nov_memory import get_entries
+from utils.nov_chats import (
+    nuevo_chat_id,
+    agrupar_chats,
+    nombre_de_chat,
+    nombres_guardados,
+)
 
-
-# Set page title, icon, and prepare the SQLite database
+# Page title and icon for the browser tab, and make sure the database exists
 st.set_page_config(page_title="Noviembre", page_icon="🟣")
 init_db()
 
-# Store the user's name, chat history, header icon, and turn count
-if "nombre" not in st.session_state:
-    st.session_state["nombre"] = None
+# Every page is a file in pages/. The menu is drawn by hand below, so Streamlit's
+# own menu is hidden; the pages still work the same.
+pagina_chat = st.Page("pages/0_Chat.py", title="Chat", default=True)
+pagina_emociones = st.Page("pages/1_Emotions.py", title="Emotions")
+pagina_reflexiones = st.Page("pages/2_Reflections.py", title="Reflections")
+pagina_metas = st.Page("pages/3_Goals.py", title="Goals")
+pagina_momentos = st.Page("pages/4_Moments.py", title="Moments")
+pagina_historial = st.Page("pages/5_History.py", title="History")
+pagina_conocerse = st.Page("pages/6_Patterns.py", title="Know yourself")
 
-if "chat" not in st.session_state:
+pagina_actual = st.navigation(
+    [
+        pagina_chat,
+        pagina_emociones,
+        pagina_reflexiones,
+        pagina_metas,
+        pagina_momentos,
+        pagina_historial,
+        pagina_conocerse,
+    ],
+    position="hidden",
+)
+
+# How many chats the sidebar list shows; History > Chats has all of them
+CHATS_EN_LA_LISTA = 20
+LARGO_NOMBRE_EN_LA_LISTA = 26
+
+
+def nuevo_chat():
+    """Start a fresh conversation: clear the chat and its counters, keep the name.
+
+    Everything already saved stays in History and Know yourself; this only resets
+    what belongs to the conversation on screen.
+    """
     st.session_state["chat"] = []
-
-if "logo_icon" not in st.session_state:
+    st.session_state["turnos_usuario"] = 0
+    st.session_state["last_emotion"] = None
+    st.session_state["ultimo_turno_puente"] = None
+    st.session_state["ultimo_turno_hilo"] = None
+    st.session_state["hilos_usados"] = set()
+    st.session_state["chat_id"] = nuevo_chat_id()
     st.session_state["logo_icon"] = "🟣"
 
-if "turnos_usuario" not in st.session_state:
-    st.session_state["turnos_usuario"] = 0
 
-# V2: track the last detected emotion so the chat can notice when the
-# same feeling resurfaces within a session, instead of resetting each turn
-if "last_emotion" not in st.session_state:
-    st.session_state["last_emotion"] = None
-
-# V4: track the last turn the human-connection bridge was shown, so it
-# doesn't repeat every time the isolation signal appears — a few turns
-# of space keeps it feeling like an occasional invitation, not a nag
-if "ultimo_turno_puente" not in st.session_state:
-    st.session_state["ultimo_turno_puente"] = None
+def corto(nombre: str) -> str:
+    """Shorten a chat name so it fits in one line of the list."""
+    if len(nombre) <= LARGO_NOMBRE_EN_LA_LISTA:
+        return nombre
+    return nombre[: LARGO_NOMBRE_EN_LA_LISTA - 1].rstrip() + "…"
 
 
-def emocion_a_icono(emocion: str) -> str:
-    """Map a detected emotion to its header icon color."""
-    mapa = {
-        "joy": "🟡",
-        "sadness": "🔵",
-        "anger": "🔴",
-        "reflection": "🟠",
-        "goal": "🟢",
-        "moment": "🟣",   # important moment / memory
-        "neutral": "🟣"
-    }
-    return mapa.get(emocion, "🟣")
-
-
-# V4: soft, optional bridge toward real human connection — always framed
-# as an invitation, never as an alert. This exists specifically so the
-# attachment builds toward people in the person's life, not toward the app.
-FRASES_PUENTE = [
-    "This also sounds like something worth bringing up with someone close to you, if that feels right.",
-    "For what it's worth, this could be something worth talking through with someone you trust too, not just here.",
-    "I'm glad you're telling me this — it might also help to say it out loud to someone in your life.",
-]
-
-# V5: same bridge, but it names the repetition instead of reacting to a
-# single moment. It states what was noticed and leaves the decision open.
-FRASES_PUENTE_RECURRENTE = [
-    "I've noticed this feeling of having no one to talk to has come up a few times over the past couple of weeks. It might be worth letting someone in your life hear it too, if that feels right.",
-    "This isn't the first time lately you've mentioned feeling on your own with this. I'm glad you keep telling me, and I wonder if there's someone who could hear it from you as well.",
-    "Over the last few days this has kept coming back. I'm here for it, and it could also mean something to say it out loud to someone close to you.",
-]
-
-
-def construir_respuesta(texto_usuario: str, nombre: str, emocion: str, turno: int, continuidad: bool = False, aislamiento: bool = False, puente_recurrente: bool = False):
-    """Build a warm, natural reply for the current turn.
-
-    V4: adds follow-up question variety and a soft bridge toward real human
-    connection when an isolation signal was detected — never an alert.
-    V5: when that signal keeps returning across days, the bridge shifts from
-    "this sounds hard" to "I've noticed this comes back", still just an
-    observation with an open invitation, never an instruction.
-    """
-
-    # V2: occasionally use the person's name past the opening turn so it reads
-    # like a friend talking, not a form addressing a user
-    usar_nombre = nombre and (turno == 1 or random.random() < 0.35)
-    nombre_frase = f", {nombre}" if usar_nombre else ""
-
-    # First turn always opens space rather than reacting to emotion
-    if turno == 1:
-        apertura = (
-            f"Would you like to tell me a bit more about that{nombre_frase}? "
-            "We can take it apart slowly, no rush."
-        )
-
-        # The bridge must not be lost just because the signal came in the very first message
-        if aislamiento:
-            pool_puente = FRASES_PUENTE_RECURRENTE if puente_recurrente else FRASES_PUENTE
-            apertura += " " + random.choice(pool_puente)
-
-        return apertura, "neutral"
-
-    # V2: four varied replies per emotion instead of V1's two, cutting down
-    # on repetition and generic phrasing across a longer conversation
-    respuestas = {
-        "joy": [
-            f"Sounds like something good happened today{nombre_frase}. I'm glad for you.",
-            "There's a lot of light in what you're writing. It's nice to sit in this with you for a second.",
-            f"I can feel the good mood in this{nombre_frase} — thank you for bringing it here.",
-            "This is the kind of thing worth pausing on. It matters that you wanted to share it.",
-        ],
-        "sadness": [
-            "What you're telling me feels heavy, like something that still hurts. You're not alone in this, even through a screen.",
-            "This seems to touch you deeply. We can sit with it for a while, no rush.",
-            f"I hear how much this weighs on you{nombre_frase}. I'm not going anywhere.",
-            "Some things don't need fixing right away — just someone to hold them with you for a bit.",
-        ],
-        "anger": [
-            "I can tell this is really bothering you. It's valid to feel that.",
-            "Sounds like a really frustrating moment. You can let it out here without holding back.",
-            f"This clearly got to you{nombre_frase}, and that's fair. Say whatever you need to.",
-            "No need to soften it for me. Whatever this brought up, it can land here.",
-        ],
-        "goal": [
-            "What you're saying sounds like an important goal for you.",
-            f"I like how you're putting it{nombre_frase}, it feels like a clear objective.",
-            "There's real intention behind this. It's good to hear you naming it out loud.",
-            "This sounds like something you've actually been carrying for a while, not just a passing idea.",
-        ],
-        "reflection": [
-            "I like how you're looking at this, you've clearly been thinking about it.",
-            "What you're writing sounds like a solid reflection.",
-            f"You're really turning this over, aren't you{nombre_frase}? I like following your thinking here.",
-            "This sounds like one of those thoughts that keeps circling back until it's said out loud.",
-        ],
-        "moment": [
-            "Seems like what happened left a mark on your day.",
-            "Sounds like one of those moments that keeps replaying in your mind.",
-            f"This clearly stuck with you{nombre_frase} — thank you for bringing it here instead of letting it just pass.",
-            "There's something about this moment you're still holding onto. I'm glad you're telling me.",
-        ],
-        "neutral": [
-            "I hear you. Whatever this is, I'm listening.",
-            "Thanks for sharing this with me.",
-            f"I'm here{nombre_frase}, whatever this ends up being about.",
-            "Take your time with this — there's no rush to make it make sense right away.",
-        ],
-    }
-
-    # V4: a small pool per emotion instead of one fixed line, so the
-    # follow-up feels intentional rather than a repeated template
-    preguntas = {
-        "joy": [
-            "What was the best part of it for you?",
-            "What made today different from a regular day?",
-        ],
-        "sadness": [
-            "Is there a piece of this you'd like to stay with a little longer?",
-            "What would feel like a little relief right now, even a small one?",
-        ],
-        "goal": [
-            "What would the very first step toward it look like?",
-            "What's making this goal matter to you right now, specifically?",
-        ],
-        "reflection": [
-            "What do you think this is trying to tell you?",
-            "Is there a part of this you keep coming back to?",
-        ],
-        "moment": [
-            "What do you think you'll remember most about it?",
-            "Was there a moment inside the moment that stood out?",
-        ],
-        "neutral": [
-            "What's sitting with you the most right now?",
-            "Is there something underneath this you haven't said yet?",
-        ],
-    }
-
-    # V2: acknowledges the thread instead of resetting when the same
-    # feeling has already come up earlier in this same chat session
-    frases_continuidad = [
-        "This isn't the first time this has come up today — I'm glad you keep coming back to it with me.",
-        "We keep circling back to this, and that's okay. I'm still here for it.",
-        "This feels like something asking for more space today. Let's stay with it a little longer.",
-    ]
-
-    base = random.choice(respuestas.get(emocion, respuestas["neutral"]))
-
-    # Layer in continuity if the same feeling resurfaced, otherwise sometimes
-    # invite the person to go a little deeper into what they just shared
-    if continuidad:
-        base += " " + random.choice(frases_continuidad)
-    elif preguntas.get(emocion) and random.random() < 0.5:
-        base += " " + random.choice(preguntas[emocion])
-
-    # V4: the bridge is additive, on top of whatever was already built above —
-    # it never replaces the emotional response itself. V5 picks the recurring
-    # wording when the isolation signal has shown up across several days.
-    if aislamiento:
-        pool_puente = FRASES_PUENTE_RECURRENTE if puente_recurrente else FRASES_PUENTE
-        base += " " + random.choice(pool_puente)
-
-    return base, emocion
-
-
-# Chat bubble and floating card styles
+# Sidebar sizes: bigger icons and text, so every entry is easy to read and tap
 st.markdown(
     """
 <style>
-.chat-container {
-    margin-top: 2rem;
+/* Write, Look back and All share one look: a bold title with an arrow, no box */
+section[data-testid="stSidebar"] .st-key-grupo_write [data-testid="stExpander"],
+section[data-testid="stSidebar"] .st-key-grupo_look [data-testid="stExpander"],
+section[data-testid="stSidebar"] .st-key-grupo_all [data-testid="stExpander"],
+section[data-testid="stSidebar"] .st-key-grupo_write [data-testid="stExpander"] details,
+section[data-testid="stSidebar"] .st-key-grupo_look [data-testid="stExpander"] details,
+section[data-testid="stSidebar"] .st-key-grupo_all [data-testid="stExpander"] details {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
 }
-
-/* base bubble: explicit text color so it stays readable in Streamlit's light theme too */
-.bubble {
-    padding: 0.7rem 1rem;
-    border-radius: 1rem;
-    margin: 0.3rem 0;
-    max-width: 70%;
-    font-size: 0.95rem;
-    color: #ffffff;
+section[data-testid="stSidebar"] .st-key-grupo_write summary p,
+section[data-testid="stSidebar"] .st-key-grupo_look summary p,
+section[data-testid="stSidebar"] .st-key-grupo_all summary p {
+    font-size: 1.125rem;
+    font-weight: 700;
 }
-
-/* user */
-.user-bubble {
-    background-color: #3a3a3a;
-    margin-left: auto;
-    text-align: right;
+section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] {
+    padding: 0.45rem 0.75rem;
 }
-
-/* Noviembre (bot) by emotion */
-.bot-neutral {
-    background-color: #2f3136;
+section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] p {
+    font-size: 1.1rem;
 }
-
-.bot-joy {
-    background-color: #f7d34a;
-    color: #000000;
+section[data-testid="stSidebar"] [data-testid="stIconEmoji"] {
+    font-size: 1.6rem;
 }
-
-.bot-sadness {
-    background-color: #1f3b57;
+section[data-testid="stSidebar"] .st-key-nuevo_chat button {
+    padding: 0.6rem 0.75rem;
 }
-
-.bot-anger {
-    background-color: #5c1f1f;
+section[data-testid="stSidebar"] .st-key-nuevo_chat button p {
+    font-size: 1.025rem;
+    font-weight: 600;
 }
-
-.bot-reflection {
-    background-color: #b96b2c;
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"] {
+    min-height: calc(100vh - 6rem);
 }
-
-.bot-goal {
-    background-color: #276749;
+section[data-testid="stSidebar"] [data-testid="stLayoutWrapper"]:has(> .st-key-ajustes) {
+    position: sticky;
+    bottom: 0;
+    margin-top: auto;
+    padding: 0.6rem 0 0.8rem 0;
+    background-color: inherit;
+    z-index: 5;
 }
-
-.bot-moment {
-    background-color: #553c9a;
+/* So the strip behind Settings has the sidebar's own color, in light and dark */
+section[data-testid="stSidebar"] [data-testid="stSidebarContent"],
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"],
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] > div,
+section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] > div > [data-testid="stVerticalBlock"] {
+    background-color: inherit;
 }
-
-/* floating card (for future reminders / suggestions) */
-.floating-card {
-    margin-top: 1rem;
-    padding: 0.8rem 1rem;
-    border-radius: 0.8rem;
-    background-color: #202225;
-    border: 1px solid #444;
-    font-size: 0.9rem;
+section[data-testid="stSidebar"] .st-key-lista_chats button > div {
+    justify-content: flex-start;
+    width: 100%;
+}
+section[data-testid="stSidebar"] .st-key-lista_chats button span {
+    min-width: 0;
+}
+section[data-testid="stSidebar"] .st-key-lista_chats button div[data-testid="stMarkdownContainer"] {
+    width: 100%;
+}
+section[data-testid="stSidebar"] .st-key-lista_chats button p {
+    text-align: left;
+    font-size: 1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 </style>
 """,
     unsafe_allow_html=True,
 )
 
+with st.sidebar:
+    # 1. The main action goes first, like in any chat app
+    if st.button("➕  New chat", use_container_width=True, key="nuevo_chat"):
+        nuevo_chat()
+        st.switch_page(pagina_chat)
 
-def mostrar_burbuja(texto: str, role: str, emocion: str = "neutral"):
-    """Render a single chat bubble styled by role and emotion."""
-    if role == "user":
-        css_class = "bubble user-bubble"
-    else:
-        css_class = f"bubble bot-{emocion}"
-    # Escape the text: it comes from the person typing, and it is rendered as HTML
-    st.markdown(f"<div class='{css_class}'>{html.escape(texto)}</div>", unsafe_allow_html=True)
+    # 2. Places to write, in a group that opens and closes
+    with st.container(key="grupo_write"):
+        with st.expander("✏️  Write", expanded=True):
+            st.page_link(pagina_emociones, label="Emotions")
+            st.page_link(pagina_reflexiones, label="Reflections")
+            st.page_link(pagina_metas, label="Goals")
+            st.page_link(pagina_momentos, label="Moments")
 
+    # 3. Places to look back
+    with st.container(key="grupo_look"):
+        with st.expander("🔍  Look back", expanded=True):
+            st.page_link(pagina_historial, label="History")
+            st.page_link(pagina_conocerse, label="Know yourself")
 
-# Ask for the user's name first if we don't have it yet
-if st.session_state["nombre"] is None:
+    # 4. Every chat, in a list that opens and closes
+    chats = agrupar_chats(get_entries())
+    nombres = nombres_guardados()
+    with st.container(key="grupo_all"):
+        with st.expander("All", expanded=True):
+            if not chats:
+                st.caption("Your chats will show up here.")
+            with st.container(key="lista_chats"):
+                for chat in chats[:CHATS_EN_LA_LISTA]:
+                    es_el_actual = chat["id"] == st.session_state.get("chat_id")
+                    nombre = corto(nombre_de_chat(chat, nombres))
+                    if st.button(
+                        nombre,
+                        key=f"lista_{chat['id']}",
+                        use_container_width=True,
+                        type="secondary" if es_el_actual else "tertiary",
+                    ):
+                        st.session_state["retomar_chat"] = chat["id"]
+                        st.switch_page(pagina_chat)
 
-    # Neutral welcome header
-    st.markdown(
-        """
-        <div style='text-align:center; margin-top: 3rem;'>
-            <span style='font-size:3rem;'>🟣</span>
-            <span style='font-size:3rem; font-weight:700; margin-left:0.4rem;'>Noviembre</span>
-            <p style='margin-top:0.5rem; color:#cccccc;'>Welcome. Before we begin, what's your name?</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    # 5. Settings, pinned to the bottom corner. It opens a small window, so more
+    # options can be added there later without adding pages.
+    with st.container(key="ajustes"):
+        with st.popover("Settings", icon="⚙️", use_container_width=True):
+            st.markdown("**Your name**")
+            nuevo_nombre = st.text_input(
+                "What should I call you?",
+                value=st.session_state.get("nombre") or "",
+                key="ajustes_nombre",
+            )
+            if st.button("Save name", key="ajustes_guardar"):
+                if nuevo_nombre.strip():
+                    st.session_state["nombre"] = nuevo_nombre.strip().title()
+                    st.rerun()
+                else:
+                    st.warning("Write a name so I can save it.")
 
-    with st.form("nombre_form"):
-        nombre_input = st.text_input("What's your name?")
-        continuar = st.form_submit_button("Continue")
+            st.markdown("**Language**")
+            st.caption("English. More languages are coming later.")
 
-    if continuar and nombre_input.strip():
-        st.session_state["nombre"] = nombre_input.strip().title()
-        st.rerun()
-
-    st.stop()
-
-# Render the header and chat history once the name is known
-nombre = st.session_state["nombre"]
-icono_actual = st.session_state["logo_icon"]
-
-# The name is typed by the person and rendered as HTML, so it gets escaped
-subtitle = f"{html.escape(nombre)}, it's good to see you again. How was your day?"
-
-st.markdown(
-    f"""
-    <div style='text-align:center; margin-top: 2rem;'>
-        <span style='font-size:3rem;'>{icono_actual}</span>
-        <span style='font-size:3rem; font-weight:700; margin-left:0.4rem;'>Noviembre</span>
-        <p style='margin-top:0.5rem; color:#cccccc;'>{subtitle}</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-st.markdown("<div class='chat-container'>", unsafe_allow_html=True)
-
-# Replay the full chat history as bubbles
-for msg in st.session_state["chat"]:
-    if msg["role"] == "user":
-        mostrar_burbuja(msg["text"], "user")
-    else:
-        mostrar_burbuja(msg["text"], "bot", msg.get("emotion", "neutral"))
-
-st.markdown("</div>", unsafe_allow_html=True)
-
-# Message input
-with st.form("chat_form", clear_on_submit=True):
-    texto_usuario = st.text_input(
-        label="Message",
-        placeholder="Write here whatever you'd like to share...",
-        label_visibility="collapsed",
-    )
-    enviado = st.form_submit_button("➤")
-
-# Append the user turn, detect the reply and icon, then rerun
-if enviado and texto_usuario.strip():
-    contenido = texto_usuario.strip()
-
-    # Log the user's message in the session chat history
-    st.session_state["chat"].append(
-        {"role": "user", "text": contenido, "emotion": None}
-    )
-
-    st.session_state["turnos_usuario"] += 1
-
-    # Detect the emotion and update the header icon color
-    emocion_detectada = detectar_emocion(contenido)
-    st.session_state["logo_icon"] = emocion_a_icono(emocion_detectada)
-
-    # V2: check whether the same feeling is resurfacing within this chat
-    # session, so the reply can acknowledge it instead of starting over
-    continuidad = (
-        st.session_state["turnos_usuario"] > 1
-        and st.session_state["last_emotion"] == emocion_detectada
-    )
-    st.session_state["last_emotion"] = emocion_detectada
-
-    # V4: only show the human-connection bridge if the signal is present
-    # and it hasn't been shown in the last few turns
-    aislamiento_detectado = detectar_aislamiento(contenido)
-    mostrar_puente = False
-    puente_recurrente = False
-    if aislamiento_detectado:
-        ultimo_puente = st.session_state["ultimo_turno_puente"]
-        if ultimo_puente is None or (st.session_state["turnos_usuario"] - ultimo_puente) >= 3:
-            mostrar_puente = True
-            st.session_state["ultimo_turno_puente"] = st.session_state["turnos_usuario"]
-
-            # V5: look back across saved sessions to see if this keeps returning
-            puente_recurrente = hay_patron_aislamiento(get_entries())
-
-    # Build Noviembre's reply for this turn
-    respuesta, emocion_respuesta = construir_respuesta(
-        contenido,
-        nombre,
-        emocion_detectada,
-        st.session_state["turnos_usuario"],
-        continuidad,
-        mostrar_puente,
-        puente_recurrente,
-    )
-
-    # Log Noviembre's reply in the session chat history
-    st.session_state["chat"].append(
-        {
-            "role": "bot",
-            "text": respuesta,
-            "emotion": emocion_respuesta,
-        }
-    )
-
-    # Persist this turn to SQLite and to the JSON memory
-    insertar("chat", contenido, respuesta)
-    append_entry(
-        {
-            "section": "chat",
-            "text": contenido,
-            "detected_emotion": emocion_detectada,
-            "isolation_signal": aislamiento_detectado,
-            "reply": respuesta,
-            "reply_emotion": emocion_respuesta,
-            "tags": [],
-            "mode": "normal",
-        }
-    )
-
-    # Rerun to display the new messages
-    st.rerun()
+pagina_actual.run()
