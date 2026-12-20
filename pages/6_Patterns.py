@@ -12,11 +12,11 @@ from utils.nov_patterns import (
 )
 
 # Page title
-st.title("🪞 Patterns")
+st.title("🪞 Know yourself")
 
 st.write(
-    "A mirror, not a verdict. This is only what shows up in what you've shared "
-    "with Noviembre. What it means is up to you."
+    "Want to get to know yourself a little more? I can show you what I've noticed "
+    "in what you've shared with me. A mirror, not a verdict: what it means is up to you."
 )
 
 entradas = get_entries()
@@ -25,6 +25,13 @@ conteo = conteo_emociones(entradas)
 # A pattern needs some history behind it, so wait until there's enough to look at
 if sum(conteo.values()) < 5:
     st.info("Not enough here yet. Once you've shared a bit more, what keeps coming back will show up on this page.")
+    st.stop()
+
+# Nothing appears until the person asks for it
+if not st.session_state.get("conocerme_abierto"):
+    if st.button("Show me what you've noticed"):
+        st.session_state["conocerme_abierto"] = True
+        st.rerun()
     st.stop()
 
 # What shows up most across everything saved
