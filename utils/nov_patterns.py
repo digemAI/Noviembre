@@ -64,6 +64,15 @@ def fecha_de_entrada(entry):
         return None
 
 
+def sin_copias(entries):
+    """Leave out entries that were kept from the chat into a Write section.
+
+    The chat message they came from is already counted, so counting the copy
+    too would make every kept message weigh double.
+    """
+    return [e for e in entries if not e.get("from_chat")]
+
+
 def _emocion(entry):
     """Return the entry's normalized emotion, or None if it has no real one."""
     emocion = entry.get("detected_emotion") or entry.get("mood")
@@ -77,10 +86,14 @@ def _emocion(entry):
     return _NORMALIZAR.get(emocion, emocion)
 
 
+# The same function under a public name, for modules that build on the counts
+emocion_de_entrada = _emocion
+
+
 def conteo_emociones(entries):
     """Count how many times each emotion shows up across all entries."""
     conteo = Counter()
-    for e in entries:
+    for e in sin_copias(entries):
         emocion = _emocion(e)
         if emocion:
             conteo[emocion] += 1
@@ -90,7 +103,7 @@ def conteo_emociones(entries):
 def emocion_por_semana(entries):
     """Return the most frequent emotion per week, newest week first."""
     semanas = {}
-    for e in entries:
+    for e in sin_copias(entries):
         fecha = fecha_de_entrada(e)
         emocion = _emocion(e)
         if not fecha or not emocion:
@@ -112,7 +125,7 @@ def temas_repetidos(entries, minimo=2):
     veces = Counter()
     secciones = {}
 
-    for e in entries:
+    for e in sin_copias(entries):
         tags = e.get("tags")
         if not isinstance(tags, list):
             continue
@@ -157,7 +170,7 @@ def palabras_que_vuelven(entries, minimo=MINIMO_ENTRADAS_PALABRA, limite=8):
     secciones = {}
     escritas = {}
 
-    for e in entries:
+    for e in sin_copias(entries):
         texto = e.get("text")
         if not isinstance(texto, str):
             continue
@@ -184,7 +197,7 @@ def dias_con_aislamiento(entries, hoy=None, ventana_dias=VENTANA_DIAS):
     desde = hoy - timedelta(days=ventana_dias)
 
     dias = set()
-    for e in entries:
+    for e in sin_copias(entries):
         if not e.get("isolation_signal"):
             continue
         fecha = fecha_de_entrada(e)
