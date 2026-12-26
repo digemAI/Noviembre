@@ -93,6 +93,16 @@ section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] p {
 section[data-testid="stSidebar"] [data-testid="stIconEmoji"] {
     font-size: 1.6rem;
 }
+section[data-testid="stSidebar"] .marca-lateral {
+    font-size: 1.35rem;
+    font-weight: 700;
+    padding: 0 0.25rem 0.6rem 0.25rem;
+}
+section[data-testid="stSidebar"] .marca-punto {
+    font-size: 1.6rem;
+    vertical-align: -0.1em;
+    margin-right: 0.5rem;
+}
 section[data-testid="stSidebar"] .st-key-nuevo_chat button {
     padding: 0.6rem 0.75rem;
 }
@@ -141,6 +151,12 @@ section[data-testid="stSidebar"] .st-key-lista_chats button p {
 )
 
 with st.sidebar:
+    # 0. The app's name with its dot, which takes the color of the last mood
+    st.markdown(
+        f"<div class='marca-lateral'><span class='marca-punto'>{st.session_state.get('logo_icon') or '🟣'}</span>Noviembre</div>",
+        unsafe_allow_html=True,
+    )
+
     # 1. The main action goes first, like in any chat app
     if st.button("➕  New chat", use_container_width=True, key="nuevo_chat"):
         nuevo_chat()
@@ -199,5 +215,28 @@ with st.sidebar:
 
             st.markdown("**Language**")
             st.caption("English. More languages are coming later.")
+
+# The "open menu" button (top-left, shown when the sidebar is closed) becomes the
+# Noviembre dot, with the color of the last detected mood. The arrow icon inside it
+# is hidden and the emoji is drawn in its place; the button itself, and what it does,
+# stay Streamlit's own.
+icono_menu = st.session_state.get("logo_icon") or "🟣"
+st.markdown(
+    f"""
+<style>
+[data-testid="stExpandSidebarButton"] > *,
+[data-testid="stSidebarCollapsedControl"] button > * {{
+    display: none !important;
+}}
+[data-testid="stExpandSidebarButton"]::after,
+[data-testid="stSidebarCollapsedControl"] button::after {{
+    content: "{icono_menu}";
+    font-size: 1.6rem;
+    line-height: 1;
+}}
+</style>
+""",
+    unsafe_allow_html=True,
+)
 
 pagina_actual.run()
