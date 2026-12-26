@@ -172,6 +172,10 @@ with tab_entradas:
                 if importancia is not None:
                     detalles.append(f"importance: {importancia}/10")
 
+                # A copy kept from the chat says so, so it is clear where it came from
+                if entrada.get("from_chat"):
+                    detalles.append("kept from chat")
+
                 # Make edits visible, so the past never changes without a trace
                 editada = entrada.get("edited_at")
                 if editada:
