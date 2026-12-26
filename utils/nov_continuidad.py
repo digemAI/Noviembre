@@ -23,6 +23,21 @@ MINIMO_ENTRADAS_PREVIAS = 2
 # Longest quote of the person's own words
 MAX_PALABRAS_CITA = 12
 
+# Words so general that almost any message has them. Linking two entries
+# through "vida" joins moments that have nothing to do with each other, so
+# they never make a thread. Specific words ("trabajo", "viaje") still do.
+PALABRAS_GENERALES = {
+    "vida", "vidas", "tiempo", "gente", "momento", "momentos", "persona", "personas",
+    "mundo", "forma", "manera", "parte", "lugar", "cosa", "rato", "ratos",
+    "semana", "semanas", "ahora", "hoy", "mañana", "manana", "ayer",
+    # Greetings and courtesies say nothing about what a message is about
+    "hola", "gracias", "buenas", "buenos", "buena", "bueno", "saludos", "adios",
+}
+
+# An earlier entry this short ("hola") is not worth quoting back, and it is
+# not enough to build a thread on
+MINIMO_PALABRAS_PREVIA = 4
+
 FRASES_HILO = [
     "On {fecha} you also mentioned \u201c{palabra}\u201d: \u201c{cita}\u201d{punto} Is this tied to that, or is it something new?",
     "\u201c{palabra}\u201d has come up before. On {fecha} you wrote: \u201c{cita}\u201d{punto} Does it feel connected?",
@@ -74,6 +89,11 @@ def buscar_hilo(texto, entries, hoy=None, excluir=()):
         previo = e.get("text")
         if not fecha or (hoy - fecha).days < MIN_DIAS_ATRAS or not isinstance(previo, str):
             continue
+        # A copy kept from the chat repeats words that are already counted
+        if e.get("from_chat"):
+            continue
+        if len(previo.split()) < MINIMO_PALABRAS_PREVIA:
+            continue
         raices = {raiz for raiz, _ in palabras_clave(previo)}
         previas.append((fecha, orden, e, raices))
 
@@ -84,7 +104,9 @@ def buscar_hilo(texto, entries, hoy=None, excluir=()):
 
     candidatas = [
         raiz for raiz, n in conteo.items()
-        if n >= MINIMO_ENTRADAS_PREVIAS and detectar_emocion(nuevas[raiz]) == "neutral"
+        if n >= MINIMO_ENTRADAS_PREVIAS
+        and raiz not in PALABRAS_GENERALES
+        and detectar_emocion(nuevas[raiz]) == "neutral"
     ]
     if not candidatas:
         return None
