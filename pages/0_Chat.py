@@ -6,6 +6,7 @@ from utils.nov_patterns import hay_patron_aislamiento
 from utils.nov_motor import obtener_motor
 from utils.nov_continuidad import buscar_hilo, frase_hilo
 from utils.nov_chats import nuevo_chat_id, agrupar_chats, reconstruir_chat
+from utils.nov_guardar import SECCIONES, debe_ofrecer, guardar_desde_chat, seccion_sugerida, ya_guardado
 
 # V7: the engine reads and answers; swapping it later does not touch this file
 motor = obtener_motor()
@@ -46,6 +47,14 @@ if "ultimo_turno_hilo" not in st.session_state:
 if "hilos_usados" not in st.session_state:
     st.session_state["hilos_usados"] = set()
 
+# V8: the offer to keep a message in Write (one at a time, tied to the chat it
+# was made in) and the turn of the last one, so offers never pile up
+if "oferta" not in st.session_state:
+    st.session_state["oferta"] = None
+
+if "ultimo_turno_oferta" not in st.session_state:
+    st.session_state["ultimo_turno_oferta"] = None
+
 # V7: every conversation has an id, so History can list chats one by one
 if "chat_id" not in st.session_state:
     st.session_state["chat_id"] = nuevo_chat_id()
@@ -77,9 +86,21 @@ def retomar_chat(chat_id: str):
     st.session_state["last_emotion"] = datos["ultima_emocion"]
     st.session_state["ultimo_turno_puente"] = None
     st.session_state["ultimo_turno_hilo"] = None
+    st.session_state["oferta"] = None
+    st.session_state["ultimo_turno_oferta"] = None
     # What was written in this same chat is never pointed back to as "an earlier day"
     st.session_state["hilos_usados"] = set(datos["claves"])
     st.session_state["logo_icon"] = emocion_a_icono(datos["ultima_emocion"] or "neutral")
+
+
+def guardar_en_write(fuente, seccion):
+    """Keep a chat message in a Write section, once, and leave a quiet notice."""
+    etiqueta = SECCIONES[seccion][0]
+    if ya_guardado(get_entries(), fuente.get("id"), seccion):
+        st.session_state["aviso"] = f"That one is already in {etiqueta}."
+    else:
+        guardar_desde_chat(fuente, seccion)
+        st.session_state["aviso"] = f"Kept in {etiqueta}."
 
 
 # History asks to continue a chat by leaving its id here before coming over
@@ -89,6 +110,11 @@ if pendiente:
 
 
 
+
+# A notice left by the last click on "Save it" or "Save to..."
+aviso = st.session_state.pop("aviso", None)
+if aviso:
+    st.toast(aviso, icon="✅")
 
 # Chat bubble and floating card styles
 st.markdown(
@@ -155,31 +181,11 @@ st.markdown(
     font-size: 0.9rem;
 }
 
-/* Bar pinned at the top while the chat grows: the colored dot follows the mood */
+/* Keep the page background behind the chat consistent */
 [data-testid="stMain"],
 [data-testid="stMainBlockContainer"],
 [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {
     background-color: inherit;
-}
-[data-testid="stLayoutWrapper"]:has(> .st-key-barra_marca) {
-    position: sticky;
-    top: 0;
-    /* above Streamlit's own top strip, but only as wide as the text, so its buttons stay clickable */
-    z-index: 999990;
-    width: fit-content;
-    background-color: inherit;
-    /* left gap keeps the "open menu" button (top-left) free when the sidebar is closed */
-    margin-left: 4.5rem;
-    padding: 0.85rem 1rem 0.55rem 0;
-}
-.barra-marca {
-    font-size: 1.35rem;
-    font-weight: 700;
-}
-.barra-icono {
-    font-size: 1.6rem;
-    vertical-align: -0.1em;
-    margin-right: 0.5rem;
 }
 </style>
 """,
@@ -224,26 +230,16 @@ if st.session_state["nombre"] is None:
 
 # Render the header and chat history once the name is known
 nombre = st.session_state["nombre"]
-icono_actual = st.session_state["logo_icon"]
 
 # The name is typed by the person and rendered as HTML, so it gets escaped
 subtitle = f"{html.escape(nombre)}, it's good to see you again. How was your day?"
 
-if st.session_state["chat"]:
-    # With a conversation going, a small bar stays at the top: the dot changes
-    # color with the mood of the last message, like the app's own heartbeat
-    with st.container(key="barra_marca"):
-        st.markdown(
-            f"<div class='barra-marca'><span class='barra-icono'>{icono_actual}</span>Noviembre</div>",
-            unsafe_allow_html=True,
-        )
-else:
+# The name and the mood dot live in the sidebar, so an empty chat only greets
+if not st.session_state["chat"]:
     st.markdown(
         f"""
-        <div style='text-align:center; margin-top: 2rem;'>
-            <span style='font-size:3rem;'>{icono_actual}</span>
-            <span style='font-size:3rem; font-weight:700; margin-left:0.4rem;'>Noviembre</span>
-            <p style='margin-top:0.5rem; color:#cccccc;'>{subtitle}</p>
+        <div style='text-align:center; margin-top: 3rem;'>
+            <p style='font-size:1.3rem; color:#cccccc;'>{subtitle}</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -259,6 +255,63 @@ for msg in st.session_state["chat"]:
         mostrar_burbuja(msg["text"], "bot", msg.get("emotion", "neutral"))
 
 st.markdown("</div>", unsafe_allow_html=True)
+
+# V8: a soft offer to keep the last message in Write. It never saves by itself.
+oferta = st.session_state["oferta"]
+if oferta and oferta["chat_id"] == st.session_state["chat_id"]:
+    fuente = next((e for e in get_entries() if e.get("id") == oferta["fuente_id"]), None)
+    if fuente:
+        etiqueta = SECCIONES[oferta["seccion"]][0]
+        # Each button as wide as its own text, side by side, even in a narrow window
+        st.markdown(
+            """
+<style>
+.st-key-oferta_guardar [data-testid="stHorizontalBlock"] {gap: 0.5rem; justify-content: flex-start;}
+.st-key-oferta_guardar [data-testid="stColumn"],
+.st-key-oferta_guardar [data-testid="column"] {flex: 0 0 auto !important; width: auto !important; min-width: 0 !important;}
+.st-key-oferta_guardar button p {white-space: nowrap;}
+</style>
+""",
+            unsafe_allow_html=True,
+        )
+        with st.container(key="oferta_guardar"):
+            st.caption(f"Want me to keep this in {etiqueta}?")
+            col_si, col_no = st.columns(2, gap="small")
+            if col_si.button("Save it", key="oferta_si"):
+                guardar_en_write(fuente, oferta["seccion"])
+                st.session_state["oferta"] = None
+                st.rerun()
+            if col_no.button("Not now", key="oferta_no"):
+                st.session_state["oferta"] = None
+                st.rerun()
+
+# V8: the same thing on the person's terms, for any message and any section
+mensajes_del_chat = [
+    e for c in agrupar_chats(get_entries())
+    if c["id"] == st.session_state["chat_id"]
+    for e in c["entradas"]
+    if e.get("id")
+]
+if mensajes_del_chat:
+    with st.popover("Keep a message in Write…"):
+        with st.form("guardar_a", border=False):
+            elegido = st.selectbox(
+                "Message",
+                list(reversed(mensajes_del_chat)),
+                format_func=lambda e: (e["text"][:60] + "…") if len(e["text"]) > 60 else e["text"],
+            )
+            # Start on the section that fits the latest message; the person can change it
+            sugerida = seccion_sugerida(mensajes_del_chat[-1].get("detected_emotion")) or "emotions"
+            destino = st.selectbox(
+                "Keep it in",
+                list(SECCIONES),
+                index=list(SECCIONES).index(sugerida),
+                format_func=lambda k: SECCIONES[k][0],
+            )
+            if st.form_submit_button("Keep it"):
+                guardar_en_write(elegido, destino)
+                st.session_state["oferta"] = None
+                st.rerun()
 
 # Message input, pinned to the bottom of the screen like in any chat app,
 # so it never gets pushed away as the conversation grows
@@ -283,8 +336,11 @@ if texto_usuario and texto_usuario.strip():
 
     # V2: check whether the same feeling is resurfacing within this chat
     # session, so the reply can acknowledge it instead of starting over
+    # "neutral" means nothing was detected, so two of them in a row are not a
+    # feeling coming back and the reply must not say they are
     continuidad = (
         st.session_state["turnos_usuario"] > 1
+        and emocion_detectada != "neutral"
         and st.session_state["last_emotion"] == emocion_detectada
     )
     st.session_state["last_emotion"] = emocion_detectada
@@ -343,7 +399,7 @@ if texto_usuario and texto_usuario.strip():
 
     # Persist this turn to SQLite and to the JSON memory
     insertar("chat", contenido, respuesta)
-    append_entry(
+    fuente_id = append_entry(
         {
             "section": "chat",
             "text": contenido,
@@ -356,6 +412,27 @@ if texto_usuario and texto_usuario.strip():
             "chat_id": st.session_state["chat_id"],
         }
     )
+
+    # V8: maybe offer to keep this message in Write. A new message always
+    # closes the previous offer, and the bridge never shares the reply with one.
+    seccion_oferta = debe_ofrecer(
+        emocion_detectada,
+        contenido,
+        st.session_state["turnos_usuario"],
+        st.session_state["ultimo_turno_oferta"],
+        mostrar_puente,
+        get_entries(),
+        fuente_id,
+    )
+    if seccion_oferta:
+        st.session_state["oferta"] = {
+            "chat_id": st.session_state["chat_id"],
+            "fuente_id": fuente_id,
+            "seccion": seccion_oferta,
+        }
+        st.session_state["ultimo_turno_oferta"] = st.session_state["turnos_usuario"]
+    else:
+        st.session_state["oferta"] = None
 
     # Rerun to display the new messages
     st.rerun()
