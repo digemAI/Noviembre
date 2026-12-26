@@ -65,6 +65,9 @@ def append_entry(entry):
     data["entries"].append(entry)
     save_memory(data)
 
+    # Callers that need to link another entry to this one keep the id
+    return entry["id"]
+
 
 def update_entry(entry_id, new_text, extra_fields=None):
     """Replace an entry's text, keeping the original and stamping the edit time.
