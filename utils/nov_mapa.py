@@ -43,6 +43,10 @@ def _sentimiento(entry):
     return emocion if emocion in SENTIMIENTOS else None
 
 
+# The same function under a public name, for pages that list what was read
+sentimiento_de = _sentimiento
+
+
 def _origen(entry):
     """A feeling picked on the Emotions page is chosen; any other is read from words."""
     return CHOSEN if entry.get("section") == "emotions" else READ
