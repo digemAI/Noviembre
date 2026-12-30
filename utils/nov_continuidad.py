@@ -10,6 +10,7 @@ from collections import Counter
 from datetime import date
 
 from utils.nov_detection import detectar_emocion
+from utils.nov_idioma import fecha_corta, t
 from utils.nov_patterns import fecha_de_entrada, palabras_clave
 
 # How many days back an entry has to be to be pointed back to. 1 means any
@@ -38,11 +39,6 @@ PALABRAS_GENERALES = {
 # not enough to build a thread on
 MINIMO_PALABRAS_PREVIA = 4
 
-FRASES_HILO = [
-    "On {fecha} you also mentioned \u201c{palabra}\u201d: \u201c{cita}\u201d{punto} Is this tied to that, or is it something new?",
-    "\u201c{palabra}\u201d has come up before. On {fecha} you wrote: \u201c{cita}\u201d{punto} Does it feel connected?",
-    "You brought up \u201c{palabra}\u201d back on {fecha}, too: \u201c{cita}\u201d{punto} Is that still with you?",
-]
 
 
 def clave_de_entrada(entrada):
@@ -133,8 +129,8 @@ def buscar_hilo(texto, entries, hoy=None, excluir=()):
 def frase_hilo(hilo):
     """Turn a thread into one line for the reply: an observation and an open question."""
     cita = hilo["cita"]
-    return random.choice(FRASES_HILO).format(
-        fecha=f"{hilo['fecha']:%b %d}",
+    return random.choice(t("r.thread")).format(
+        fecha=fecha_corta(hilo["fecha"]),
         palabra=hilo["palabra"],
         cita=cita,
         punto="" if cita[-1] in "?!\u2026" else ".",
