@@ -26,12 +26,12 @@ hasta hay hecho hizo hoy lugar mas mejor menos mientras mismo misma modo mucha
 mucho muchas muchos muy nada nadie nunca otra otras otro otros para pero poco
 poder podria porque pues quedo quiero quien quienes siempre siento sido sino
 sobre solo tambien tampoco tanto tener tengo tenia tiene tipo todas todo todos
-vamos vemos veces veo vez voy
+vamos vemos veces veo vez voy hola buenas buenos gracias saludos
 about after again also always because been before being between both could did
 does doing done dont down each even ever feel felt from have having just like
 more most much need never only other over really should some still such than
 that their them then there these they thing things think this those today
-very want were what when where which while with would yesterday your
+very want were what when where which while with would yesterday your hello thanks thank
 """.split())
 
 # A word has to show up in at least this many different entries to count as one that comes back
