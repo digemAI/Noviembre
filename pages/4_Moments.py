@@ -1,37 +1,41 @@
 import streamlit as st
+from utils.nov_idioma import fecha_corta, mes_y_anio, t
 import random
 from utils.sqlite_store import insertar
-from utils.nov_memory import append_entry
-from utils.nov_memory import get_last_entry
+from utils.nov_memory import append_entry, get_entries
+from utils.nov_patterns import fecha_de_entrada
+from utils.nov_seguimiento import momento_para_recordar
+from utils.nov_vistas import guardado_en
 
-# Page title
-st.title("📌 Important moments")
+# Page title and what the page is for
+st.title(t("mom.title"))
+st.caption(t("mom.purpose"))
+
+# Now and then a saved moment comes back, chosen once per visit and kept while the page is open
+if "momento_recordado" not in st.session_state:
+    elegido = momento_para_recordar(get_entries())
+    st.session_state["momento_recordado"] = elegido["id"] if elegido and elegido.get("id") else ""
+if st.session_state["momento_recordado"]:
+    viejo = next((e for e in get_entries() if e.get("id") == st.session_state["momento_recordado"]), None)
+    if viejo:
+        fecha_vieja = fecha_de_entrada(viejo)
+        titulo = ", ".join(viejo.get("tags") or []) or str(viejo.get("text", ""))[:40]
+        st.info(t("mom.remember", momento=titulo, fecha=fecha_corta(fecha_vieja) if fecha_vieja else ""))
 
 # Title, description, and a 0-10 impact rating for the moment
-momento = st.text_input("Give the moment a title")
-descripcion = st.text_area("Tell me what happened")
-importancia = st.slider("How much did this moment affect you? (0 to 10)", 0, 10, 5)
+momento = st.text_input(t("mom.name"))
+descripcion = st.text_area(t("mom.what"))
+importancia = st.slider(t("mom.slider"), 0, 10, 5)
 
 # Warm, randomized companion message shown above the save button
-st.info(random.choice([
-    "I'm glad you're bringing this here.",
-    "Thank you for sharing something so personal with me.",
-    "Your moment and its intensity are completely valid.",
-    "Would you like to tell me more about that title or that number?",
-    "Naming and measuring our moments is a brave act of self-knowledge.",
-    "This is a safe space for everything this moment makes you feel.",
-    "Keeping a moment like this matters. Thank you for letting me see it.",
-    "You're not alone in how experiences affect you.",
-    "If you want, we can just stay here with that feeling for a bit.",
-    "Your story and its moments matter. I'm still here for whatever you need.",
-    ]))
+st.info(random.choice(t("mom.companion")))
 
 # Persist the entry to SQLite and to the JSON memory on save
-if st.button("Save"):
+if st.button(t("common.save")):
 
     # Require both title and description before saving
     if momento.strip() == "" or descripcion.strip() == "":
-        st.warning("Write at least a title and description to save it.")
+        st.warning(t("mom.warn"))
     else:
         extra = f"Importance: {importancia}"
         insertar("moment", descripcion, extra)
@@ -46,18 +50,26 @@ if st.button("Save"):
                 "importance": int(importancia),
             }
         )
-        st.success("Moment saved. Thanks for sharing it ✨")
-        st.session_state["show_last_saved"] = True
+        st.success(t("mom.ok"))
 
-# Show a short preview of the last saved entry, if any
-if st.session_state.get("show_last_saved"):
-    last = get_last_entry()
-    if last:
-        texto_last = last.get("text", "").strip()
-        categoria = last.get("section", "entry")
-        if texto_last:
-            st.caption(
-                f"Last entry ({categoria}): "
-                f"{texto_last[:120]}{'...' if len(texto_last) > 120 else ''}"
-            )
-    st.session_state["show_last_saved"] = False
+# What has been saved here, month by month
+st.divider()
+st.subheader(t("view.saved_title"))
+meses = guardado_en(get_entries(), "moments")
+if not meses:
+    st.caption(t("view.empty"))
+for i, mes in enumerate(meses):
+    nombre_mes = mes_y_anio(mes["anio"], mes["mes"]) if mes["anio"] else t("view.undated")
+    with st.expander(t("view.month", mes=nombre_mes, n=len(mes["entradas"])), expanded=(i == 0)):
+        for e in mes["entradas"]:
+            fecha = fecha_de_entrada(e)
+            detalles = [fecha_corta(fecha)] if fecha else []
+            if e.get("importance") is not None:
+                detalles.append(t("view.importance", x=e["importance"]))
+            if e.get("from_chat"):
+                detalles.append(t("view.from_chat"))
+            titulo = ", ".join(e.get("tags") or [])
+            if titulo:
+                st.markdown(f"**{titulo}**")
+            st.caption(" · ".join(detalles))
+            st.write(e.get("text", ""))
