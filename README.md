@@ -11,41 +11,41 @@ Not everyone has someone who's always there — someone to tell everything to, w
 
 ## What it does today
 
-- **Structured journaling** across four entry types — emotions, reflections, goals, and important moments — each with its own guided prompts and a warm, non-generic response.
+- **One conversation, not loose forms.** The chat is the center of the app. Noviembre reads the feeling in each message (joy, sadness, anger, reflection, goal, moment) in English or Spanish, adapts the reply and the color accent, never repeats the previous line, recognizes when the same feeling resurfaces within a conversation, and reads whole words and skips what is negated ("no estoy triste" is not sadness). A short introduction in three bubbles tells a first-time visitor what it is, what it isn't and what it keeps.
 
-- **Freeform conversational chat** with lightweight keyword-based emotion detection (joy, sadness, anger, reflection, goal, moment) in English or Spanish, that reads whole words and skips what is negated ("no estoy triste" is not sadness), and adapts the reply and the UI's color accent in real time. Replies vary by emotion, occasionally invite the person to go deeper, never repeat the previous line, and recognize when the same feeling resurfaces within a conversation instead of resetting each turn.
+- **Two engines, and you choose.** By default the rules run on the machine and nothing leaves it. If you turn it on, **Claude reads and answers through the API**, with explicit consent, a monthly spend limit and a safety net: if a call fails or a reply breaks a rule (advice, diagnosis, too long), the local engine answers instead. The code, not the model, decides when the nudge toward people appears, how long a reply may be and what may never be said. On the 42-phrase held-out set the API reads the emotion right in 27 and isolation in 39, against 16 and 36 for the local rules. With Claude on, a new chat also gets a short title of its own.
 
-- **Persistent memory on two layers**: every entry is written to SQLite as a flat history log, and to a structured JSON memory file with timestamps and categories — the app remembers across sessions, not just within one.
 - **It remembers, out loud.** When a word you use now also appeared on earlier days, Noviembre can point back to it, quoting up to twelve of your own words and asking, never telling: "On Dec 19 you also mentioned this. Is it tied to that, or is it something new?" It links only through a word you both used, never through a guess about meaning, and it holds back: at most once every few messages, never the same entry twice in a chat, never together with the nudge toward someone in your life.
 
-- **It offers to keep what matters, and never does it on its own.** If a message sounds like a goal, an important moment, a reflection or a feeling, Noviembre asks, "Want me to keep this in Goals?", with **Save it** and **Not now**. It stays quiet on short messages, waits a few turns between offers, and never offers next to the nudge toward someone in your life. A saved message is linked to the chat it came from, so it is never counted twice. You can also pick any message yourself from **Keep a message in Write…**.
+- **It offers to keep what matters, and never does it on its own.** If a message sounds like a goal, an important moment, a reflection or a feeling, Noviembre asks, "Want me to keep this in Goals?", with **Save it** and **Not now**. A saved message is linked to the chat it came from, so it is never counted twice.
 
-- **A chat you can come back to.** Every conversation is saved as its own chat with a name Noviembre picks and you can change. A sidebar keeps **New chat** on top, your past chats in an **All** list, and the writing and looking-back sections folded away, so the app reads as one conversation instead of loose pages. Open an old chat and keep writing where you left off.
+- **The writing pages give back what you keep.** **Reflections, Goals and Moments** keep their form and show what you've saved, month by month, under a line that says what the page is for. **Emotions** has no form: it lists the feelings Noviembre read in your chat, by month, so nobody has to pick a label for themselves. A goal can be in progress, paused or done; when the date of an active goal has passed, Noviembre may ask once per visit, softly, if you'd like to tell it how it's going — you can answer, pause it, or ask it never to bring it up. A saved moment comes back now and then.
 
-- A calm, consistent visual identity (color-coded chat bubbles per detected emotion, minimal UI) that reinforces the product's tone: presence over productivity.
+- **Chats you can manage.** Every conversation is its own chat. A **⋯** menu on each one lets you rename it, pin it to the top, or delete it: to a **trash** that keeps it 30 days so you can bring it back, or for good right away. History groups your chats by month.
 
-- A **browsable History** view with two tabs: your chats (rename them, reopen them) and every entry, grouped by day and filtered by type, with what you kept from a chat marked — so loose entries read like a personal timeline instead of something you have to dig through. Any entry can be edited: the original text is kept, edits are marked, and a typo never has to change what Noviembre understood.
+- **A Know yourself page that works as an invitation and a map, not a verdict.** Only if you ask, it draws your last weeks as an **emotional map**, one row of dots per week, every color with its name. Below it: which feelings show up most, the words that came back in each month, and what you've named (the themes you tagged, and the feelings that sat within three days of a goal or a moment). It never says one thing caused the other, and never what you should do about it.
 
-- **More intentional reflection**, with varied follow-up questions instead of one fixed line per emotion, plus a soft, occasional nudge toward someone in your life when the conversation signals real isolation — always an invitation, never an alert. When that feeling keeps coming back across different days, the nudge stops reacting to a single moment and says what it has noticed.
+- **Your journal is yours.** Download it as readable text (.md) or as a file with everything (.json), and bring a .json back with **Import**, which only adds and never changes or duplicates what is already there. Every save keeps up to ten backups.
 
-- A **Know yourself** page that works as an invitation and a map, not a verdict: only if you ask, it draws your last weeks as an **emotional map**, one row of dots per week. A filled dot is a feeling you chose yourself; a hollow ring is one Noviembre read in your chat, shown fainter because reading is the weaker part. Every color comes with its name. Below it: which feelings show up most, the words that keep coming back (exactly as you wrote them), the themes of each month, and what was around your goals and important moments, meaning the feelings that sat within three days of them. It never says one thing caused the other, and never what you should do about it.
+- **Three languages for the interface and the replies:** English (US), English (UK) and Spanish (Mexico). What you saved stays exactly as you wrote it, whatever the language.
 
-- **Measured, not assumed.** The detector is scored against phrase sets written in everyday Mexican Spanish and English (`tests/`), including a held-out set kept apart so the numbers stay honest. Embedding models were tried for emotion, topic and grouping, and left out of the app because the results didn't justify their weight.
+- **A demo mode for a public URL.** Started with `NOVIEMBRE_DEMO=1`, every visitor works in a space of their own that nobody else can see and that is erased after a day. Claude is off until the visitor turns it on, and each visit has a small limit of replies on top of the monthly one. The demo counts its use anonymously (messages, pages, failures), and never records what anyone writes.
+
+- **Measured, not assumed.** The detector is scored against phrase sets written in everyday Mexican Spanish and English (`tests/`), including a held-out set kept apart so the numbers stay honest. Embedding models were tried for emotion, topic and grouping, and left out of the app because the results didn't justify their weight. Fourteen test scripts (335 checks) cover everything else.
 
 ---
 
 ## What it can't do yet
 
-Noviembre reads language with rules that run on your own machine, so what you write never leaves it. The trade-off is real: slang, typos and context can slip past it. It was tested with Mexican and neutral Spanish and with English; other Spanish dialects may fail more often. The memory is literal: it connects entries through a shared word, not through meaning, and it doesn't group similar entries by topic yet. The emotional map inherits those limits: the feelings read from chat are only as good as the detector, which is why they are drawn fainter than the ones you chose.
+By default Noviembre reads language with rules that run on your own machine, so what you write never leaves it. If you turn on Claude, your message and the last few of that chat are sent to Anthropic's API; your saved diary is not. Neither engine is perfect: Claude reads the emotion right in 27 of 42 held-out phrases, and the local rules in 16. What still fails is the confusion between neighboring categories, isolation said indirectly, and extreme slang or typos; the memory is literal, connecting entries through a shared word and not through meaning. The emotional map is only as good as the reading behind it.
+
+There are no accounts yet: the demo erases what a visitor writes after a day, and the download and import of the journal are the bridge. The interface speaks English and Spanish only, and a few of Streamlit's own labels (the file picker, the date picker) stay in English. Noviembre is not a diagnostic tool and not a crisis service.
 
 ---
 
 ## Where it's going
 
-**V8 of 9.** I made the memory visible: the chat can offer to keep what
-matters, and Know yourself draws an emotional map of your weeks that
-shows what you chose and what it only read, and says what it noticed
-without saying what to do.
+**V9 of 9 is closed.** Noviembre now reads with rules or with Claude, gives back what you keep, and has a demo mode. Next: a public URL and the two-minute test with two or three friends, watching without explaining anything. After that, accounts with a database of their own, so what someone writes stays, and a look at how often they come back.
 
 ---
 
