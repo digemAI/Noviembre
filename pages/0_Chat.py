@@ -1,11 +1,15 @@
 import html
+from contextlib import nullcontext
 import streamlit as st
 from utils.sqlite_store import insertar
 from utils.nov_memory import append_entry, get_entries
 from utils.nov_patterns import hay_patron_aislamiento
 from utils.nov_motor import obtener_motor
+from utils.nov_uso import registrar_evento
 from utils.nov_continuidad import buscar_hilo, frase_hilo
-from utils.nov_chats import nuevo_chat_id, agrupar_chats, reconstruir_chat
+from utils.nov_chats import nuevo_chat_id, agrupar_chats, reconstruir_chat, nombres_guardados, guardar_nombre
+from utils.nov_idioma import etiqueta_seccion, t
+from utils.nov_intro import es_primer_uso, mensajes_de_bienvenida
 from utils.nov_guardar import SECCIONES, debe_ofrecer, guardar_desde_chat, seccion_sugerida, ya_guardado
 
 # V7: the engine reads and answers; swapping it later does not touch this file
@@ -95,12 +99,13 @@ def retomar_chat(chat_id: str):
 
 def guardar_en_write(fuente, seccion):
     """Keep a chat message in a Write section, once, and leave a quiet notice."""
-    etiqueta = SECCIONES[seccion][0]
+    etiqueta = etiqueta_seccion(seccion)
     if ya_guardado(get_entries(), fuente.get("id"), seccion):
-        st.session_state["aviso"] = f"That one is already in {etiqueta}."
+        st.session_state["aviso"] = t("chat.kept_already", seccion=etiqueta)
     else:
         guardar_desde_chat(fuente, seccion)
-        st.session_state["aviso"] = f"Kept in {etiqueta}."
+        registrar_evento("guardado", seccion=seccion)
+        st.session_state["aviso"] = t("chat.kept", seccion=etiqueta)
 
 
 # History asks to continue a chat by leaving its id here before coming over
@@ -208,19 +213,19 @@ if st.session_state["nombre"] is None:
 
     # Neutral welcome header
     st.markdown(
-        """
+        f"""
         <div style='text-align:center; margin-top: 3rem;'>
             <span style='font-size:3rem;'>🟣</span>
             <span style='font-size:3rem; font-weight:700; margin-left:0.4rem;'>Noviembre</span>
-            <p style='margin-top:0.5rem; color:#cccccc;'>Welcome. Before we begin, what's your name?</p>
+            <p style='margin-top:0.5rem; color:#cccccc;'>{t("chat.welcome")}</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
     with st.form("nombre_form"):
-        nombre_input = st.text_input("What's your name?")
-        continuar = st.form_submit_button("Continue")
+        nombre_input = st.text_input(t("chat.name_label"))
+        continuar = st.form_submit_button(t("chat.continue"))
 
     if continuar and nombre_input.strip():
         st.session_state["nombre"] = nombre_input.strip().title()
@@ -232,20 +237,28 @@ if st.session_state["nombre"] is None:
 nombre = st.session_state["nombre"]
 
 # The name is typed by the person and rendered as HTML, so it gets escaped
-subtitle = f"{html.escape(nombre)}, it's good to see you again. How was your day?"
+subtitle = html.escape(t("chat.greeting", n=nombre))
+
+# The very first time, three short bubbles introduce Noviembre instead of the greeting
+primer_uso = es_primer_uso(get_entries(), st.session_state["chat_id"])
 
 # The name and the mood dot live in the sidebar, so an empty chat only greets
-if not st.session_state["chat"]:
+if not st.session_state["chat"] and not primer_uso:
     st.markdown(
         f"""
         <div style='text-align:center; margin-top: 3rem;'>
-            <p style='font-size:1.3rem; color:#cccccc;'>{subtitle}</p>
+            <p style='font-size:2rem; line-height:1.3; color:#cccccc;'>{subtitle}</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 st.markdown("<div class='chat-container'>", unsafe_allow_html=True)
+
+# First use: what this is, what it is not, what it keeps
+if primer_uso:
+    for texto_intro in mensajes_de_bienvenida(nombre):
+        mostrar_burbuja(texto_intro, "bot")
 
 # Replay the full chat history as bubbles
 for msg in st.session_state["chat"]:
@@ -261,7 +274,7 @@ oferta = st.session_state["oferta"]
 if oferta and oferta["chat_id"] == st.session_state["chat_id"]:
     fuente = next((e for e in get_entries() if e.get("id") == oferta["fuente_id"]), None)
     if fuente:
-        etiqueta = SECCIONES[oferta["seccion"]][0]
+        etiqueta = etiqueta_seccion(oferta["seccion"])
         # Each button as wide as its own text, side by side, even in a narrow window
         st.markdown(
             """
@@ -275,13 +288,13 @@ if oferta and oferta["chat_id"] == st.session_state["chat_id"]:
             unsafe_allow_html=True,
         )
         with st.container(key="oferta_guardar"):
-            st.caption(f"Want me to keep this in {etiqueta}?")
+            st.caption(t("chat.offer", seccion=etiqueta))
             col_si, col_no = st.columns(2, gap="small")
-            if col_si.button("Save it", key="oferta_si"):
+            if col_si.button(t("chat.save_it"), key="oferta_si"):
                 guardar_en_write(fuente, oferta["seccion"])
                 st.session_state["oferta"] = None
                 st.rerun()
-            if col_no.button("Not now", key="oferta_no"):
+            if col_no.button(t("chat.not_now"), key="oferta_no"):
                 st.session_state["oferta"] = None
                 st.rerun()
 
@@ -293,29 +306,29 @@ mensajes_del_chat = [
     if e.get("id")
 ]
 if mensajes_del_chat:
-    with st.popover("Keep a message in Write…"):
+    with st.popover(t("chat.keep_pop")):
         with st.form("guardar_a", border=False):
             elegido = st.selectbox(
-                "Message",
+                t("chat.msg"),
                 list(reversed(mensajes_del_chat)),
                 format_func=lambda e: (e["text"][:60] + "…") if len(e["text"]) > 60 else e["text"],
             )
             # Start on the section that fits the latest message; the person can change it
             sugerida = seccion_sugerida(mensajes_del_chat[-1].get("detected_emotion")) or "emotions"
             destino = st.selectbox(
-                "Keep it in",
+                t("chat.keep_in"),
                 list(SECCIONES),
                 index=list(SECCIONES).index(sugerida),
-                format_func=lambda k: SECCIONES[k][0],
+                format_func=etiqueta_seccion,
             )
-            if st.form_submit_button("Keep it"):
+            if st.form_submit_button(t("chat.keep_btn")):
                 guardar_en_write(elegido, destino)
                 st.session_state["oferta"] = None
                 st.rerun()
 
 # Message input, pinned to the bottom of the screen like in any chat app,
 # so it never gets pushed away as the conversation grows
-texto_usuario = st.chat_input("Write here whatever you'd like to share...")
+texto_usuario = st.chat_input(t("chat.input"))
 
 
 # Append the user turn, detect the reply and icon, then rerun
@@ -330,8 +343,16 @@ if texto_usuario and texto_usuario.strip():
     st.session_state["turnos_usuario"] += 1
 
     # Detect the emotion and update the header icon color
-    analisis = motor.analizar(contenido)
+    # With the API engine this waits for Claude, so a quiet line says so
+    # (a new spinner each time: one cannot be entered twice)
+    def espera():
+        return st.spinner(t("chat.listening")) if motor.nombre == "api" else nullcontext()
+
+    with espera():
+        analisis = motor.analizar(contenido)
     emocion_detectada = analisis["emocion"]
+    # Settings shows which engine read the last message, so a fallback is never silent
+    st.session_state["motor_usado"] = analisis.get("motor", "local")
     st.session_state["logo_icon"] = emocion_a_icono(emocion_detectada)
 
     # V2: check whether the same feeling is resurfacing within this chat
@@ -376,17 +397,30 @@ if texto_usuario and texto_usuario.strip():
     ultima_respuesta = respuestas_previas[-1] if respuestas_previas else ""
 
     # Build Noviembre's reply for this turn
-    respuesta, emocion_respuesta = motor.responder(
-        contenido,
-        nombre,
-        emocion_detectada,
-        st.session_state["turnos_usuario"],
-        continuidad,
-        mostrar_puente,
-        puente_recurrente,
-        hilo_frase,
-        ultima_respuesta,
+    # The API engine also gets the last turns of this chat (never the saved diary)
+    with espera():
+        respuesta, emocion_respuesta = motor.responder(
+            contenido,
+            nombre,
+            emocion_detectada,
+            st.session_state["turnos_usuario"],
+            continuidad,
+            mostrar_puente,
+            puente_recurrente,
+            hilo_frase,
+            ultima_respuesta,
+            historial=st.session_state["chat"][:-1],
+        )
+
+    # Anonymous counts for the demo: that a message was answered, by which engine, and whether
+    # the API had to fall back. Never the text.
+    registrar_evento(
+        "mensaje",
+        motor=analisis.get("motor", "local"),
+        respaldo=(motor.nombre == "api" and analisis.get("motor") == "local"),
     )
+    if getattr(motor, "ultimo_error", None):
+        registrar_evento("error_api", tipo=str(motor.ultimo_error).split(":")[0])
 
     # Log Noviembre's reply in the session chat history
     st.session_state["chat"].append(
@@ -404,6 +438,7 @@ if texto_usuario and texto_usuario.strip():
             "section": "chat",
             "text": contenido,
             "detected_emotion": emocion_detectada,
+            "read_by": analisis.get("motor", "local"),
             "isolation_signal": aislamiento_detectado,
             "reply": respuesta,
             "reply_emotion": emocion_respuesta,
@@ -412,6 +447,24 @@ if texto_usuario and texto_usuario.strip():
             "chat_id": st.session_state["chat_id"],
         }
     )
+
+    # With the API engine, a chat that has no name yet gets a short title once it has
+    # a little to name. A name the person gave is never replaced, and after three
+    # tries the automatic name stays.
+    intentos = st.session_state.setdefault("titulos_intentados", {})
+    chat_actual = st.session_state["chat_id"]
+    if (
+        analisis.get("motor") == "api"
+        and chat_actual not in nombres_guardados()
+        and intentos.get(chat_actual, 0) < 3
+    ):
+        propios = [m["text"] for m in st.session_state["chat"] if m["role"] == "user"]
+        if sum(len(x.split()) for x in propios) >= 6:
+            intentos[chat_actual] = intentos.get(chat_actual, 0) + 1
+            with espera():
+                titulo = motor.titular(propios)
+            if titulo:
+                guardar_nombre(chat_actual, titulo)
 
     # V8: maybe offer to keep this message in Write. A new message always
     # closes the previous offer, and the bridge never shares the reply with one.
