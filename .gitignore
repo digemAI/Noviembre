@@ -4,10 +4,10 @@ Data/
 *.bak
 *.db
 *.json
-*.zip\
+*.zip
 *.pyc
 __pycache__/
 database.db
-.streamlit/
+.streamlit/secrets.toml
 .DS_Store
 *:Zone.Identifier
