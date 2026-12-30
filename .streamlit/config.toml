@@ -1,0 +1,6 @@
+[server]
+# A journal exported from Noviembre is a few KB; 5 MB is far more than any real one
+maxUploadSize = 5
+
+[browser]
+gatherUsageStats = false
