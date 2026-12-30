@@ -1,34 +1,26 @@
 import streamlit as st
+from utils.nov_idioma import fecha_corta, mes_y_anio, t
 import random
 from utils.sqlite_store import insertar
-from utils.nov_memory import append_entry
-from utils.nov_memory import get_last_entry
+from utils.nov_memory import append_entry, get_entries
+from utils.nov_patterns import fecha_de_entrada
+from utils.nov_vistas import guardado_en
 
-# Page title
-st.title("💭 Reflections")
+# Page title and what the page is for
+st.title(t("refl.title"))
+st.caption(t("refl.purpose"))
 
 # Main input plus an optional tag for the reflection
-texto = st.text_area("What have you been thinking about lately?")
-extra = st.text_input("If you'd like, add a keyword or topic (optional)")
+texto = st.text_area(t("refl.q"))
+extra = st.text_input(t("refl.tag"))
 
 # Warm, randomized companion message shown above the save button
-st.info(random.choice([
-    "A free mind is easier to carry.",
-    "Giving your thoughts a voice is a great first step.",
-    "Exploring your ideas is how the mind understands itself.",
-    "Sometimes just putting it into words brings clarity.",
-    "Your thoughts matter, even the ones that feel confusing.",
-    "The mind is a garden; exploring it is caring for it.",
-    "There's no right or wrong thought here.",
-    "I'd like to hear what's on your mind, in your own words.",
-    "Every reflection is part of your path.",
-    "Allowing yourself this space is a gift you give yourself.",
-]))
+st.info(random.choice(t("refl.companion")))
 
 # Persist the entry to SQLite and to the JSON memory on save
-if st.button("Save"):
+if st.button(t("common.save")):
     if texto.strip() == "":
-        st.warning("Write at least one reflection so you can save it.")
+        st.warning(t("refl.warn"))
     else:
 
         # Save to SQLite as historial
@@ -41,24 +33,23 @@ if st.button("Save"):
                 "mode": "normal",
             }
         )
+        st.success(t("refl.ok"))
 
-        # Confirm the save and flag the last entry for display below
-        st.success("Got it — thank you for putting this into words.")
-        st.session_state["show_last_saved"] = True
-
-# Show a short preview of the last saved entry, if any
-if st.session_state.get("show_last_saved"):
-    last = get_last_entry()
-    if last:
-        texto_last = last.get("text", "").strip()
-        categoria = last.get("section", "entry")
-
-        # Trim the preview text to keep the caption short
-        if texto_last:
-            st.caption(
-                f"Last entry ({categoria}): "
-                f"{texto_last[:120]}{'...' if len(texto_last) > 120 else ''}"
-            )
-
-    # Reset the flag so the preview only shows right after saving
-    st.session_state["show_last_saved"] = False
+# What has been saved here, month by month. It is read after the save above, so a new entry shows up at once.
+st.divider()
+st.subheader(t("view.saved_title"))
+meses = guardado_en(get_entries(), "reflections")
+if not meses:
+    st.caption(t("view.empty"))
+for i, mes in enumerate(meses):
+    nombre_mes = mes_y_anio(mes["anio"], mes["mes"]) if mes["anio"] else t("view.undated")
+    with st.expander(t("view.month", mes=nombre_mes, n=len(mes["entradas"])), expanded=(i == 0)):
+        for e in mes["entradas"]:
+            fecha = fecha_de_entrada(e)
+            detalles = [fecha_corta(fecha)] if fecha else []
+            if e.get("tags"):
+                detalles.append(", ".join(e["tags"]))
+            if e.get("from_chat"):
+                detalles.append(t("view.from_chat"))
+            st.caption(" · ".join(detalles))
+            st.write(e.get("text", ""))
