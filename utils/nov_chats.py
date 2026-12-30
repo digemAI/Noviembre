@@ -3,14 +3,20 @@ import os
 import uuid
 from collections import Counter
 
-from utils.nov_memory import BASE_PATH
+from utils.nov_rutas import asegurar_carpeta, ruta_datos
+from utils.nov_memory import quitar_entradas
+from utils.sqlite_store import borrar_registros_de_chat
 from utils.nov_detection import detectar_emocion
+from utils.nov_idioma import fecha_corta, t
 from utils.nov_patterns import fecha_de_entrada, palabras_clave
 from utils.nov_continuidad import clave_de_entrada
 
 # Names the person gave to their chats live apart from the entries, so
 # renaming a chat never touches what was written
-NOMBRES_FILE = os.path.join(BASE_PATH, "noviembre_chats.json")
+
+
+def _archivo_nombres():
+    return ruta_datos("noviembre_chats.json")
 
 MAX_LARGO_NOMBRE = 60
 PALABRAS_DEL_NOMBRE_AUTOMATICO = 4
@@ -63,7 +69,7 @@ def nombre_automatico(chat):
     The word is only a count, with no interpretation, and emotion words are left
     out. When no word repeats, the start of the first message stands in.
     """
-    fecha = f"{chat['inicio']:%b %d}" if chat.get("inicio") else "Chat"
+    fecha = fecha_corta(chat["inicio"]) if chat.get("inicio") else t("chats.fallback")
 
     textos = [e.get("text", "") for e in chat["entradas"] if isinstance(e.get("text"), str)]
 
@@ -92,10 +98,10 @@ def nombre_automatico(chat):
 
 def nombres_guardados():
     """Names chosen by the person, as {chat id: name}."""
-    if not os.path.exists(NOMBRES_FILE):
+    if not os.path.exists(_archivo_nombres()):
         return {}
     try:
-        with open(NOMBRES_FILE, "r", encoding="utf-8") as f:
+        with open(_archivo_nombres(), "r", encoding="utf-8") as f:
             datos = json.load(f)
     except (OSError, ValueError):
         return {}
@@ -111,8 +117,8 @@ def guardar_nombre(chat_id, nombre):
     else:
         nombres.pop(chat_id, None)
 
-    os.makedirs(BASE_PATH, exist_ok=True)
-    with open(NOMBRES_FILE, "w", encoding="utf-8") as f:
+    asegurar_carpeta()
+    with open(_archivo_nombres(), "w", encoding="utf-8") as f:
         json.dump(nombres, f, indent=2, ensure_ascii=False)
 
 
@@ -148,3 +154,49 @@ def reconstruir_chat(chat):
         "ultima_emocion": ultima_emocion,
         "claves": {clave_de_entrada(e) for e in chat["entradas"]},
     }
+
+
+def _archivo_fijados():
+    return ruta_datos("noviembre_fijados.json")
+
+
+def chats_fijados():
+    """The ids of the chats pinned to the top, as a list."""
+    try:
+        with open(_archivo_fijados(), "r", encoding="utf-8") as f:
+            datos = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return [i for i in datos if isinstance(i, str)] if isinstance(datos, list) else []
+
+
+def fijar_chat(chat_id, fijado=True):
+    """Pin a chat to the top of the list, or unpin it."""
+    ids = [i for i in chats_fijados() if i != chat_id]
+    if fijado:
+        ids.append(chat_id)
+    asegurar_carpeta()
+    with open(_archivo_fijados(), "w", encoding="utf-8") as f:
+        json.dump(ids, f, indent=2)
+
+
+def con_fijados_primero(chats, fijados):
+    """The same chats with the pinned ones first; each group keeps its order (latest first)."""
+    fijados = set(fijados)
+    return [c for c in chats if c["id"] in fijados] + [c for c in chats if c["id"] not in fijados]
+
+
+def borrar_chat(chat_id):
+    """Delete a conversation for good and return how many messages went.
+
+    The messages leave the memory file, every backup and the SQLite log. What the
+    person chose to keep from it in Reflections, Goals, Moments or Emotions stays,
+    as entries of their own. Its name and its pin go too.
+    """
+    quitadas = quitar_entradas(
+        lambda e: e.get("section") == "chat" and _id_de_chat(e) == chat_id
+    )
+    borrar_registros_de_chat([(e.get("text", ""), e.get("reply", "")) for e in quitadas])
+    guardar_nombre(chat_id, "")
+    fijar_chat(chat_id, False)
+    return len(quitadas)
