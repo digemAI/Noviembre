@@ -2,12 +2,13 @@
 
 No Streamlit here. Two choices live here today: whether Noviembre may send
 messages to a language model API (it starts OFF, because turning it on means the
-person's words leave their machine) and the language of the whole app.
+person's words leave their machine; in the public demo it starts ON and every page
+says so) and the language of the whole app.
 """
 import json
 import os
 
-from utils.nov_rutas import asegurar_carpeta, ruta_datos
+from utils.nov_rutas import asegurar_carpeta, modo_demo, ruta_datos
 
 
 def _archivo():
@@ -53,12 +54,17 @@ def _guardar(datos):
 
 
 def api_aceptada():
-    """True only if the person turned the API on themselves.
+    """True if the API may be used for this person.
 
-    It is saved per person: in demo mode each visitor has their own settings file,
-    so one visitor's yes never reaches another, and a new visit starts with it off.
+    Their own choice wins. With no choice saved it is off, except in the public
+    demo, where it starts on and the notice on every page says so. It is saved per
+    person: in demo mode each visitor has their own settings file, so one
+    visitor's choice never reaches another.
     """
-    return _leer().get("api_aceptada") is True
+    elegido = _leer().get("api_aceptada")
+    if elegido is None:
+        return modo_demo()
+    return elegido is True
 
 
 def guardar_api_aceptada(valor):
@@ -75,12 +81,16 @@ IDIOMAS = {
     "es-MX": "Español (LatAm)",
 }
 IDIOMA_PREDETERMINADO = "en-US"
+# What a visitor of the public demo sees before choosing anything
+IDIOMA_INICIAL_DEMO = "es-MX"
 
 
 def idioma_elegido():
-    """The language the person picked, or the default if none (or an unknown one) is saved."""
+    """The language the person picked, or the starting one if none (or an unknown one) is saved."""
     guardado = _leer().get("idioma")
-    return guardado if guardado in IDIOMAS else IDIOMA_PREDETERMINADO
+    if guardado in IDIOMAS:
+        return guardado
+    return IDIOMA_INICIAL_DEMO if modo_demo() else IDIOMA_PREDETERMINADO
 
 
 def guardar_idioma(codigo):
