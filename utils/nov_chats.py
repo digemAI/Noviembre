@@ -6,7 +6,8 @@ from collections import Counter
 from utils.nov_rutas import asegurar_carpeta, ruta_datos
 from utils.nov_memory import quitar_entradas
 from utils.sqlite_store import borrar_registros_de_chat
-from utils.nov_detection import detectar_emocion
+from utils.nov_crisis import RESPUESTAS_DE_CRISIS
+from utils.nov_detection import detectar_crisis, detectar_emocion
 from utils.nov_idioma import fecha_corta, t
 from utils.nov_patterns import fecha_de_entrada, palabras_clave
 from utils.nov_continuidad import clave_de_entrada
@@ -71,7 +72,12 @@ def nombre_automatico(chat):
     """
     fecha = fecha_corta(chat["inicio"]) if chat.get("inicio") else t("chats.fallback")
 
-    textos = [e.get("text", "") for e in chat["entradas"] if isinstance(e.get("text"), str)]
+    # A crisis message never becomes the name of a chat
+    textos = [
+        e.get("text", "") for e in chat["entradas"]
+        if isinstance(e.get("text"), str) and not detectar_crisis(e.get("text"))
+        and e.get("reply") not in RESPUESTAS_DE_CRISIS
+    ]
 
     # Count each word once per message, so one long message can't make a "theme"
     cuenta = Counter()
