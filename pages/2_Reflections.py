@@ -3,6 +3,7 @@ from utils.nov_idioma import fecha_corta, mes_y_anio, t
 import random
 from utils.sqlite_store import insertar
 from utils.nov_memory import append_entry, get_entries
+from utils.nov_detection import detectar_crisis
 from utils.nov_patterns import fecha_de_entrada
 from utils.nov_vistas import guardado_en
 
@@ -33,7 +34,11 @@ if st.button(t("common.save")):
                 "mode": "normal",
             }
         )
-        st.success(t("refl.ok"))
+        # Saved as always; an explicit crisis message gets the same fixed text as in the chat
+        if detectar_crisis(texto):
+            st.info(t("r.crisis").replace("findahelpline.com", "[findahelpline.com](https://findahelpline.com)"))
+        else:
+            st.success(t("refl.ok"))
 
 # What has been saved here, month by month. It is read after the save above, so a new entry shows up at once.
 st.divider()
