@@ -55,7 +55,7 @@ EN_US = {
     "set.api_title": "**How I read and reply**",
     "set.api_toggle": "Use Claude to read and reply",
     "set.api_caption": (
-        "Off by default. When on, the message you send and the last few of this chat "
+        "When on, the message you send and the last few of this chat "
         "are sent to Anthropic's API to write the reply. Your saved diary is not sent. "
         "If it fails, or the monthly limit is reached, I answer with my local rules."
     ),
@@ -66,14 +66,15 @@ EN_US = {
     "set.st_limit": "Status: monthly limit reached, so I use my local rules until next month.",
     "set.st_off": "Status: off. Replies come from local rules and nothing is sent to Claude.",
     "set.api_demo": (
-        "In this demo, Claude is off until you turn it on. Each visit gets a limited number of "
+        "In this demo, Claude is on and you can turn it off here. Each visit gets a limited number of "
         "Claude replies; when they run out, I keep answering with my local rules."
     ),
     "set.st_session": "Status: this visit's Claude replies are used up, so I use my local rules.",
     "demo.banner": (
-        "**Demo.** What you write here is private to this session and is erased "
-        "when you close or reload the page, or after a day without use. "
-        "In Settings you can download your journal and bring it back later."
+        "**Demo.** Other visitors can't see what you write, and it is erased when you close "
+        "or reload the page, or after a day without use. To reply, your chat messages are sent "
+        "to Claude (by Anthropic); you can turn that off in Settings, and download your journal there. "
+        "Noviembre is not a therapist."
     ),
     "set.lang_title": "**Language**",
     "set.lang_label": "Language of the app and the replies",
@@ -346,8 +347,8 @@ EN_US = {
     "exp.undated": "undated",
 
     # --- local replies
-    "r.opening": "Would you like to tell me a bit more about that{n}? We can take it apart slowly, no rush.",
-    "r.opening_hilo": "Thanks for sharing that{n}. We can take it apart slowly, no rush. {hilo}",
+    "r.opening": "Would you like to tell me a bit more about that{n}?",
+    "r.opening_hilo": "Thanks for sharing that{n}. {hilo}",
     "r.joy": [
         "Sounds like something good happened today{n}. I'm glad for you.",
         "There's a lot of light in what you're writing. It's nice to sit in this with you for a second.",
@@ -419,6 +420,22 @@ EN_US = {
         "We keep circling back to this, and that's okay. I'm still here for it.",
         "This feels like something asking for more space today. Let's stay with it a little longer.",
     ],
+    "welcome.button": "Would you like to know what I can do?",
+    "welcome.answer": "I listen, I remember what you tell me and I give you back what I notice. I don't tell you what to do.",
+    "welcome.menu_btn": "Show me around",
+    "welcome.talk_btn": "I want to tell you something",
+    "welcome.menu": "Try this:\n\n1. Tell me about your day and watch the dot next to “Noviembre” change color.\n\n2. Keep talking; sometimes I offer to keep what you said.\n\n3. Open Emotions to see what I read.",
+    "welcome.listen": "Sure, I'm listening.",
+    "r.crisis": (
+        "I'm glad you told me. You don't have to carry this alone, and someone close to you can be "
+        "with you in a way I can't. Is there someone you could message or call right now? If you "
+        "feel you're in danger, local emergency services can help. findahelpline.com lists free "
+        "helplines by country. I'm still here."
+    ),
+    "r.crisis_help": "findahelpline.com lets you choose your country and see free helplines. If you feel you're in danger, local emergency services can help.",
+    "r.crisis_understand": "Maybe I don't. I'm a journal and I can't understand the way a person does. I keep reading what you write.",
+    "r.crisis_doubt": "That's a very understandable doubt. If one try doesn't work out, there are still more people and more helplines that can be with you.",
+    "r.crisis_other": "I'm still reading. Someone close to you can be with you in a way I can't.",
     "r.bridge": [
         "This also sounds like something worth bringing up with someone close to you, if that feels right.",
         "For what it's worth, this could be something worth talking through with someone you trust too, not just here.",
@@ -487,7 +504,7 @@ ES_MX = {
     "set.api_title": "**Cómo leo y respondo**",
     "set.api_toggle": "Usar a Claude para leer y responder",
     "set.api_caption": (
-        "Apagado por defecto. Al encenderlo, el mensaje que envías y los últimos de este chat "
+        "Al encenderlo, el mensaje que envías y los últimos de este chat "
         "se mandan a la API de Anthropic para escribir la respuesta. Tu diario guardado no se envía. "
         "Si falla, o se alcanza el límite mensual, respondo con mis reglas locales."
     ),
@@ -498,14 +515,15 @@ ES_MX = {
     "set.st_limit": "Estado: se alcanzó el límite mensual, así que uso mis reglas locales hasta el mes que entra.",
     "set.st_off": "Estado: apagado. Las respuestas salen de reglas locales y no se envía nada a Claude.",
     "set.api_demo": (
-        "En esta demo, Claude está apagado hasta que lo enciendas. Cada visita tiene un número limitado "
+        "En esta demo, Claude viene encendido y aquí lo puedes apagar. Cada visita tiene un número limitado "
         "de respuestas de Claude; cuando se acaban, sigo respondiendo con mis reglas locales."
     ),
     "set.st_session": "Estado: se acabaron las respuestas de Claude de esta visita, así que uso mis reglas locales.",
     "demo.banner": (
-        "**Demo.** Lo que escribes aquí es privado de esta sesión y se borra "
-        "al cerrar o recargar la página, o tras un día sin uso. "
-        "En Ajustes puedes descargar tu diario y traerlo de vuelta más adelante."
+        "**Demo.** Otros visitantes no ven lo que escribes, y se borra al cerrar o recargar "
+        "la página, o tras un día sin uso. Para responder, tus mensajes del chat se envían a "
+        "Claude (de Anthropic); puedes apagarlo en Ajustes, y ahí mismo descargar tu diario. "
+        "Noviembre no es terapeuta."
     ),
     "set.lang_title": "**Idioma**",
     "set.lang_label": "Idioma de la app y de las respuestas",
@@ -778,8 +796,8 @@ ES_MX = {
     "exp.undated": "sin fecha",
 
     # --- local replies
-    "r.opening": "¿Quieres contarme un poco más sobre eso{n}? Lo podemos ir desmenuzando despacio, sin prisa.",
-    "r.opening_hilo": "Gracias por compartirlo{n}. Lo podemos ir desmenuzando despacio, sin prisa. {hilo}",
+    "r.opening": "¿Quieres contarme un poco más sobre eso{n}?",
+    "r.opening_hilo": "Gracias por compartirlo{n}. {hilo}",
     "r.joy": [
         "Parece que hoy pasó algo bueno{n}. Me da gusto por ti.",
         "Hay mucha luz en lo que escribes. Qué bonito quedarnos un momento aquí contigo.",
@@ -851,6 +869,22 @@ ES_MX = {
         "Seguimos regresando a esto, y está bien. Aquí sigo para eso.",
         "Esto se siente como algo que pide más espacio hoy. Quedémonos con ello un poco más.",
     ],
+    "welcome.button": "¿Te gustaría saber qué puedo hacer?",
+    "welcome.answer": "Te escucho, recuerdo lo que me cuentas y te devuelvo lo que voy notando. No te digo qué hacer.",
+    "welcome.menu_btn": "Enséñame a moverle",
+    "welcome.talk_btn": "Quiero platicarte algo",
+    "welcome.menu": "Prueba esto:\n\n1. Cuéntame algo de tu día y mira cómo cambia de color el puntito junto a «Noviembre».\n\n2. Sigue platicando; a veces te ofrezco guardar lo que dijiste.\n\n3. Abre Emociones y ve lo que leí.",
+    "welcome.listen": "Claro, te escucho.",
+    "r.crisis": (
+        "Gracias por decírmelo. No tienes que cargar con esto a solas, y alguien cercano puede "
+        "acompañarte de una forma en que yo no puedo. ¿Hay alguien a quien puedas escribirle o "
+        "llamar ahora? Si sientes que estás en peligro, los servicios de emergencia de donde estás "
+        "pueden ayudarte. En findahelpline.com hay líneas de apoyo gratuitas por país. Aquí sigo."
+    ),
+    "r.crisis_help": "En findahelpline.com eliges tu país y ves líneas gratuitas. Si sientes que estás en peligro, los servicios de emergencia de donde estás pueden ayudarte.",
+    "r.crisis_understand": "Puede que no. Soy un diario y no alcanzo a entender como una persona. Lo que escribes lo sigo leyendo.",
+    "r.crisis_doubt": "Es una duda muy comprensible. Si un intento no resulta, todavía hay más personas y más líneas que pueden acompañarte.",
+    "r.crisis_other": "Te sigo leyendo. Alguien cercano puede acompañarte de una forma en que yo no puedo.",
     "r.bridge": [
         "Esto también suena a algo que vale la pena platicar con alguien cercano, si te late.",
         "Por si sirve, esto podría valer la pena hablarlo también con alguien de confianza, no solo aquí.",
