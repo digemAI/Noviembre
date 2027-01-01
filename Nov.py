@@ -1,6 +1,7 @@
 import uuid
 
 import streamlit as st
+import streamlit.components.v1 as components
 from utils.nov_rutas import limpiar_demos, modo_demo, registrar_quien_es
 from utils.sqlite_store import init_db
 from utils.nov_memory import get_entries
@@ -377,5 +378,21 @@ st.markdown(
 # In the public demo the notice goes at the top of every page, where nobody can miss it
 if modo_demo():
     st.info(t("demo.banner"))
+
+# The app has its own language setting. A browser translating the page on top of it
+# rewrites the text under Streamlit's feet and ends in a red error, so the page says
+# which language it is in and asks not to be translated
+components.html(
+    f"""<script>
+const d = window.parent.document;
+d.documentElement.lang = "{idioma()}";
+d.documentElement.setAttribute("translate", "no");
+d.documentElement.classList.add("notranslate");
+if (!d.querySelector('meta[name="google"]')) {{
+  const m = d.createElement("meta"); m.name = "google"; m.content = "notranslate"; d.head.appendChild(m);
+}}
+</script>""",
+    height=0,
+)
 
 pagina_actual.run()
