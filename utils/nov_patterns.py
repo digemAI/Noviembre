@@ -3,6 +3,8 @@ import unicodedata
 from collections import Counter
 from datetime import date, datetime, timedelta
 
+from utils.nov_detection import detectar_crisis
+
 # Days of look-back and distinct days needed before isolation counts as a pattern
 VENTANA_DIAS = 14
 MINIMO_DIAS_AISLAMIENTO = 3
@@ -150,6 +152,10 @@ def palabras_clave(texto):
     Short words, empty words and numbers are left out, and plurals fold into
     one root, so "gastos" and "gasto" share a root.
     """
+    # A crisis message never becomes a theme to count or to point back to
+    if detectar_crisis(texto):
+        return []
+
     resultado = []
     for palabra in re.findall(r"[^\W\d_]+", texto.lower()):
         plana = _normalizar(palabra)
