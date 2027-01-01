@@ -5,6 +5,7 @@ import streamlit as st
 
 from utils.nov_idioma import fecha_corta, mes_y_anio, t
 from utils.nov_memory import append_entry, get_entries
+from utils.nov_detection import detectar_crisis
 from utils.nov_patterns import fecha_de_entrada
 from utils.nov_seguimiento import (
     ACTIVA,
@@ -91,7 +92,11 @@ if st.button(t("common.save")):
                 "estado": ACTIVA,
             }
         )
-        st.success(t("goal.ok"))
+        # Saved as always; an explicit crisis message gets the same fixed text as in the chat
+        if detectar_crisis(f"{meta}. {razon}"):
+            st.info(t("r.crisis").replace("findahelpline.com", "[findahelpline.com](https://findahelpline.com)"))
+        else:
+            st.success(t("goal.ok"))
 
 # What has been saved here, month by month, each goal with its status
 st.divider()
