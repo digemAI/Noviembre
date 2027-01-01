@@ -12,6 +12,7 @@ from datetime import date
 from utils.nov_detection import detectar_emocion
 from utils.nov_idioma import fecha_corta, t
 from utils.nov_patterns import fecha_de_entrada, palabras_clave
+from utils.nov_crisis import RESPUESTAS_DE_CRISIS
 
 # How many days back an entry has to be to be pointed back to. 1 means any
 # earlier day; a bigger number makes Noviembre bring up only older things.
@@ -20,6 +21,7 @@ MIN_DIAS_ATRAS = 1
 # A word has to have come up in at least this many earlier entries before it
 # counts as something that matters to the person
 MINIMO_ENTRADAS_PREVIAS = 2
+
 
 # Longest quote of the person's own words
 MAX_PALABRAS_CITA = 12
@@ -86,7 +88,7 @@ def buscar_hilo(texto, entries, hoy=None, excluir=()):
         if not fecha or (hoy - fecha).days < MIN_DIAS_ATRAS or not isinstance(previo, str):
             continue
         # A copy kept from the chat repeats words that are already counted
-        if e.get("from_chat"):
+        if e.get("from_chat") or e.get("reply") in RESPUESTAS_DE_CRISIS:
             continue
         if len(previo.split()) < MINIMO_PALABRAS_PREVIA:
             continue
