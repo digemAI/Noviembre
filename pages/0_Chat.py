@@ -5,7 +5,10 @@ from utils.sqlite_store import insertar
 from utils.nov_memory import append_entry, get_entries
 from utils.nov_patterns import hay_patron_aislamiento
 from utils.nov_motor import obtener_motor
+from utils.nov_crisis import chat_en_crisis
+from utils.nov_detection import detectar_crisis
 from utils.nov_uso import registrar_evento
+from utils.nov_rutas import modo_demo
 from utils.nov_continuidad import buscar_hilo, frase_hilo
 from utils.nov_chats import nuevo_chat_id, agrupar_chats, reconstruir_chat, nombres_guardados, guardar_nombre
 from utils.nov_idioma import etiqueta_seccion, t
@@ -205,7 +208,17 @@ def mostrar_burbuja(texto: str, role: str, emocion: str = "neutral"):
     else:
         css_class = f"bubble bot-{emocion}"
     # Escape the text: it comes from the person typing, and it is rendered as HTML
-    st.markdown(f"<div class='{css_class}'>{html.escape(texto)}</div>", unsafe_allow_html=True)
+    seguro = html.escape(texto)
+    if role != "user":
+        # A hand-written text can have blank lines between its parts
+        seguro = seguro.replace("\n\n", "<br><br>")
+        # The one address Noviembre gives out can be tapped
+        seguro = seguro.replace(
+            "findahelpline.com",
+            "<a href='https://findahelpline.com' target='_blank' style='color:inherit; "
+            "text-decoration:underline;'>findahelpline.com</a>",
+        )
+    st.markdown(f"<div class='{css_class}'>{seguro}</div>", unsafe_allow_html=True)
 
 
 # Ask for the user's name first if we don't have it yet
@@ -242,6 +255,9 @@ subtitle = html.escape(t("chat.greeting", n=nombre))
 # The very first time, three short bubbles introduce Noviembre instead of the greeting
 primer_uso = es_primer_uso(get_entries(), st.session_state["chat_id"])
 
+# In the demo a first visit gets one quiet card instead of the three bubbles
+tarjeta = primer_uso and modo_demo()
+
 # The name and the mood dot live in the sidebar, so an empty chat only greets
 if not st.session_state["chat"] and not primer_uso:
     st.markdown(
@@ -255,8 +271,64 @@ if not st.session_state["chat"] and not primer_uso:
 
 st.markdown("<div class='chat-container'>", unsafe_allow_html=True)
 
-# First use: what this is, what it is not, what it keeps
-if primer_uso:
+# One button with the colors of Noviembre's moods. It never speaks first: it says
+# hello only to whoever asks, and none of this is saved
+# What the buttons showed stays on top of its own chat: nothing disappears,
+# so the short tour can be read while the person tries it
+recorrido = (
+    modo_demo()
+    and st.session_state.get("paso_bienvenida") is not None
+    and st.session_state.get("chat_bienvenida") == st.session_state["chat_id"]
+)
+if (tarjeta and not st.session_state["chat"]) or recorrido:
+    paso = st.session_state.get("paso_bienvenida")
+
+    def ir_a(siguiente):
+        st.session_state["paso_bienvenida"] = siguiente
+        st.session_state["chat_bienvenida"] = st.session_state["chat_id"]
+        if siguiente != "platicar":
+            st.session_state["vio_recorrido"] = siguiente == "menu"
+
+    st.markdown(
+        """
+<style>
+.st-key-bienvenida {align-items: center; margin-top: 8rem;}
+.st-key-opciones {margin-top: 1rem; gap: 0.8rem;}
+.st-key-bienvenida button, .st-key-opciones button {
+  border: 3px solid transparent; border-radius: 999px; padding: 0.8rem 1.6rem;
+  background:
+    linear-gradient(FONDO, FONDO) padding-box,
+    linear-gradient(90deg, #f7d34a, #3b82c4, #c0392b, #e0883a, #38a169, #8b5cf6, #f7d34a) border-box;
+  background-size: 100% 100%, 200% 100%;
+  animation: destello 6s linear infinite;
+}
+.st-key-bienvenida button:hover, .st-key-bienvenida button:focus-visible,
+.st-key-opciones button:hover, .st-key-opciones button:focus-visible {box-shadow: 0 0 18px rgba(139, 92, 246, 0.55);}
+@keyframes destello {from {background-position: 0 0, 0% 0;} to {background-position: 0 0, 200% 0;}}
+@media (prefers-reduced-motion: reduce) {.st-key-bienvenida button, .st-key-opciones button {animation: none;}}
+</style>
+""".replace("FONDO", "#ffffff" if st.context.theme.type == "light" else "#0e1117"),
+        unsafe_allow_html=True,
+    )
+
+    if paso is None:
+        with st.container(key="bienvenida"):
+            st.button(t("welcome.button"), key="que_puedo_boton", on_click=ir_a, args=("hola",))
+    else:
+        mostrar_burbuja(t("welcome.answer"), "bot")
+        vio_recorrido = st.session_state.get("vio_recorrido", False)
+        if vio_recorrido:
+            mostrar_burbuja(t("welcome.menu"), "bot")
+        if paso == "platicar":
+            mostrar_burbuja(t("welcome.listen"), "bot")
+        elif not st.session_state["chat"]:
+            with st.container(key="opciones", horizontal=True):
+                if not vio_recorrido:
+                    st.button(t("welcome.menu_btn"), key="menu_boton", on_click=ir_a, args=("menu",))
+                st.button(t("welcome.talk_btn"), key="platicar_boton", on_click=ir_a, args=("platicar",))
+
+# First use outside the demo: what this is, what it is not, what it keeps
+if primer_uso and not tarjeta:
     for texto_intro in mensajes_de_bienvenida(nombre):
         mostrar_burbuja(texto_intro, "bot")
 
@@ -371,7 +443,11 @@ if texto_usuario and texto_usuario.strip():
     aislamiento_detectado = analisis["aislamiento"]
     mostrar_puente = False
     puente_recurrente = False
-    if aislamiento_detectado:
+    # The fixed reply to a crisis message goes alone: no bridge, thread, title or offer
+    es_crisis = analisis.get("crisis", False)
+    # From that message on, the whole chat goes without extras
+    sin_extras = es_crisis or chat_en_crisis(st.session_state["chat"])
+    if aislamiento_detectado and not sin_extras:
         ultimo_puente = st.session_state["ultimo_turno_puente"]
         if ultimo_puente is None or (st.session_state["turnos_usuario"] - ultimo_puente) >= 3:
             mostrar_puente = True
@@ -385,7 +461,7 @@ if texto_usuario and texto_usuario.strip():
     hilo_frase = ""
     ultimo_hilo = st.session_state["ultimo_turno_hilo"]
     espacio_ok = ultimo_hilo is None or (st.session_state["turnos_usuario"] - ultimo_hilo) >= ESPACIO_ENTRE_HILOS
-    if espacio_ok and not mostrar_puente:
+    if espacio_ok and not mostrar_puente and not sin_extras:
         hilo = buscar_hilo(contenido, get_entries(), excluir=st.session_state["hilos_usados"])
         if hilo:
             hilo_frase = frase_hilo(hilo)
@@ -410,6 +486,8 @@ if texto_usuario and texto_usuario.strip():
             hilo_frase,
             ultima_respuesta,
             historial=st.session_state["chat"][:-1],
+            crisis=es_crisis,
+            pide=analisis.get("pide"),
         )
 
     # Anonymous counts for the demo: that a message was answered, by which engine, and whether
@@ -455,10 +533,14 @@ if texto_usuario and texto_usuario.strip():
     chat_actual = st.session_state["chat_id"]
     if (
         analisis.get("motor") == "api"
+        and not sin_extras
         and chat_actual not in nombres_guardados()
         and intentos.get(chat_actual, 0) < 3
     ):
-        propios = [m["text"] for m in st.session_state["chat"] if m["role"] == "user"]
+        propios = [
+            m["text"] for m in st.session_state["chat"]
+            if m["role"] == "user" and not detectar_crisis(m["text"])
+        ]
         if sum(len(x.split()) for x in propios) >= 6:
             intentos[chat_actual] = intentos.get(chat_actual, 0) + 1
             with espera():
@@ -473,7 +555,7 @@ if texto_usuario and texto_usuario.strip():
         contenido,
         st.session_state["turnos_usuario"],
         st.session_state["ultimo_turno_oferta"],
-        mostrar_puente,
+        mostrar_puente or sin_extras,
         get_entries(),
         fuente_id,
     )
