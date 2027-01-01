@@ -1,5 +1,5 @@
 """Checks demo mode: every visitor has their own files, nobody sees anybody else's, the API
-is opt-in with a limit per visit, and old demo folders are cleaned up. Run from the project root:
+starts on with a limit per visit, and old demo folders are cleaned up. Run from the project root:
 
     python tests/probar_demo.py
 
@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sqlite_store.init_db()
     nov_memory.append_entry({"section": "moments", "text": "secreto de A"})
     nov_chats.guardar_nombre("c1", "chat de A")
-    nov_ajustes.guardar_idioma("es-MX")
+    nov_ajustes.guardar_idioma("en-US")
     sqlite_store.insertar("Emociones", "tristeza de A", "")
 
     visitante["id"] = "bbb222"
@@ -56,7 +56,7 @@ with tempfile.TemporaryDirectory() as tmp:
     textos_b = [e.get("text") for e in nov_memory.get_entries()] if hasattr(nov_memory, "get_entries") else []
     comprobar("B no ve la memoria de A", "secreto de A" not in textos_b)
     comprobar("B no ve los nombres de chat de A", nov_chats.nombres_guardados() == {})
-    comprobar("B tiene su propio idioma (el de A no se le pasa)", nov_ajustes.idioma_elegido() == "en-US")
+    comprobar("la demo arranca en español y el idioma de A no se le pasa a B", nov_ajustes.idioma_elegido() == "es-MX")
     comprobar("B no ve los registros de A", "tristeza de A" not in str(sqlite_store.leer_todo()))
     nov_memory.append_entry({"section": "moments", "text": "secreto de B"})
 
@@ -64,7 +64,7 @@ with tempfile.TemporaryDirectory() as tmp:
     textos_a = [e.get("text") for e in nov_memory.get_entries()]
     comprobar("A ve lo suyo", "secreto de A" in textos_a)
     comprobar("A no ve lo de B", "secreto de B" not in textos_a)
-    comprobar("A conserva su idioma", nov_ajustes.idioma_elegido() == "es-MX")
+    comprobar("A conserva el idioma que eligió", nov_ajustes.idioma_elegido() == "en-US")
     comprobar("A conserva el nombre de su chat", nov_chats.nombres_guardados().get("c1") == "chat de A")
 
     comprobar("cada quien tiene su carpeta",
@@ -75,22 +75,23 @@ with tempfile.TemporaryDirectory() as tmp:
               "dato normal" in open("Data/noviembre_memory.json", encoding="utf-8").read()
               and "secreto" not in open("Data/noviembre_memory.json", encoding="utf-8").read())
 
-    # --- The API in the demo: off for each new visitor, opt-in per visit, with a limit per visit
+    # --- The API in the demo: on for each new visitor, who can turn it off, with a limit per visit
     os.environ["NOVIEMBRE_TOPE_SESION_USD"] = "0.01"
     nov_motor.api_disponible = lambda: True
     from utils import nov_gasto
 
     visitante["id"] = "aaa111"
-    comprobar("en demo la API empieza apagada para cada visitante, aunque el modo normal la haya aceptado",
+    comprobar("en demo la API empieza encendida para cada visitante",
+              nov_ajustes.api_aceptada() is True and nov_motor.estado_api() == "activa")
+    nov_ajustes.guardar_api_aceptada(False)
+    comprobar("un visitante puede apagarla en su visita",
               nov_ajustes.api_aceptada() is False and nov_motor.estado_api() == "off")
+    visitante["id"] = "ccc333"
+    comprobar("que A la apague no se la apaga a otra visita", nov_ajustes.api_aceptada() is True)
+    visitante["id"] = "aaa111"
     nov_ajustes.guardar_api_aceptada(True)
-    comprobar("un visitante puede encenderla en su visita", nov_ajustes.api_aceptada() is True)
     comprobar("encendida y con llave, la demo usa la API",
               nov_motor.estado_api() == "activa" and nov_motor.obtener_motor().nombre == "api")
-    visitante["id"] = "bbb222"
-    comprobar("que A la encienda no la enciende para B", nov_ajustes.api_aceptada() is False)
-    visitante["id"] = "aaa111"
-
     nov_gasto.registrar(1000, 500)  # US$0.007, under this visit's limit of US$0.01
     comprobar("bajo el límite de la visita, sigue activa", nov_motor.estado_api() == "activa")
     nov_gasto.registrar(1000, 500)  # US$0.014 in total, over the limit
