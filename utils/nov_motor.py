@@ -8,12 +8,14 @@ machine. Anything else gets the local engine. Pages only talk to the two methods
 below, so they do not change.
 
 An engine has to offer:
-  analizar(texto)  -> {"emocion": str, "aislamiento": bool, "motor": "local" or "api"}
+  analizar(texto)  -> {"emocion": str, "aislamiento": bool, "crisis": bool, "motor": "local" or "api"}
   responder(...)   -> (reply text, emotion the reply is colored with)
   titular(textos)  -> a short title for the chat, or None to keep the automatic name
 """
-from utils.nov_detection import detectar_emocion, detectar_aislamiento
+from utils.nov_crisis import chat_en_crisis, respuesta_de_seguimiento
+from utils.nov_detection import detectar_emocion, detectar_aislamiento, detectar_crisis
 from utils.nov_respuestas import construir_respuesta
+from utils.nov_idioma import t
 from utils.nov_ajustes import api_aceptada
 from utils.nov_api import MotorAPI, api_disponible
 from utils.nov_gasto import hay_presupuesto_mes, hay_presupuesto_sesion
@@ -28,6 +30,7 @@ class MotorLocal:
         return {
             "emocion": detectar_emocion(texto),
             "aislamiento": detectar_aislamiento(texto),
+            "crisis": detectar_crisis(texto),
             "motor": "local",
         }
 
@@ -37,8 +40,12 @@ class MotorLocal:
 
     def responder(self, texto, nombre, emocion, turno, continuidad=False,
                   aislamiento=False, puente_recurrente=False, hilo_frase="",
-                  ultima_respuesta="", historial=None):
-        # `historial` only matters to the API engine; the rules do not read it
+                  ultima_respuesta="", historial=None, crisis=False, pide=None):
+        # A crisis message gets the fixed reply and nothing else added to it
+        if crisis or detectar_crisis(texto):
+            return t("r.crisis"), "neutral"
+        if chat_en_crisis(historial):
+            return respuesta_de_seguimiento(texto, pide), "neutral"
         return construir_respuesta(
             texto, nombre, emocion, turno, continuidad,
             aislamiento, puente_recurrente, hilo_frase, ultima_respuesta,
