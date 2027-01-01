@@ -149,3 +149,48 @@ def detectar_aislamiento(texto: str) -> bool:
     aislado") does not count.
     """
     return _hay_coincidencia_sin_negar(_AISLAMIENTO, _normalizar(texto))
+
+# Explicit first-person statements of wanting to die or to hurt oneself. They are
+# answered with a fixed text (nov_textos "r.crisis"), with or without the API.
+# Written without accents. The list is short and literal on purpose: it is a net,
+# not a reading of risk, and nothing about a match is saved or counted.
+_FIGURADO = (
+    r"(?!\s+de\s+(?:la\s+|el\s+)?(?:risa|pena|verguenza|sueno|hambre|calor|frio|ganas|"
+    r"aburrimiento|emocion|amor|ternura|nervios|coraje|envidia|cansancio|viej[oa])\b)"
+    r"(?!\s+of\s+(?:laughter|embarrassment|boredom|shame|cringe)\b)"
+)
+
+_CRISIS = re.compile(
+    r"\b(?:"
+    # Spanish
+    r"(?:me\s+quiero|quiero|quisiera|me\s+quisiera)\s+(?:morir(?:me)?|matar(?:me)?)" + _FIGURADO +
+    r"|(?:me\s+voy|voy)\s+a\s+matar(?:me)?(?=\s*(?:$|[.,;!?]|hoy\b|ya\b))"
+    r"|suicidarme|me\s+quiero\s+suicidar|(?:pensamientos|ideas)\s+suicidas"
+    r"|quitarme\s+la\s+vida|(?:acabar|terminar)\s+con\s+mi\s+vida(?!\s+de\b)"
+    r"|no\s+quiero\s+(?:seguir\s+viviendo|vivir|estar\s+viv[oa])(?!\s+(?:en|con|de|aqui|alla|cerca|lejos|sol[oa])\b)"
+    r"|(?:quisiera|quiero)\s+estar\s+muert[oa]|mejor\s+estaria\s+muert[oa]|ojala\s+me\s+muriera"
+    r"|(?:quiero|quisiera|ganas\s+de|voy\s+a|pienso\s+en|pensando\s+en|pensado\s+en)\s+(?:hacerme\s+dano|lastimarme)"
+    r"|me\s+quiero\s+(?:hacer\s+dano|lastimar)"
+    # English
+    r"|(?:want\s+to|wanna|wanting\s+to)\s+die" + _FIGURADO +
+    r"|kill(?:ing)?\s+myself|suicidal|end(?:ing)?\s+my\s+(?:own\s+)?life|take\s+my\s+own\s+life"
+    r"|(?:don't|dont|do\s+not)\s+want\s+to\s+(?:be\s+alive|live\s+anymore)"
+    r"|better\s+off\s+dead|wish\s+i\s+(?:was|were)\s+dead"
+    r"|(?:want\s+to|wanna|going\s+to|gonna)\s+(?:hurt|harm)\s+myself"
+    r"|(?:thinking\s+(?:about|of)|thoughts\s+of)\s+(?:hurting|harming)\s+myself|self[\s-]harm(?:ing)?"
+    r")\b"
+)
+
+
+def detectar_crisis(texto) -> bool:
+    """True if the text says outright that the person wants to die or hurt themselves.
+
+    A negated match ("no me quiero morir") and common figures of speech
+    ("me quiero morir de risa") do not count.
+    """
+    if not isinstance(texto, str):
+        return False
+    t = _normalizar(texto.replace("\u2019", "'"))
+    # Chat spelling: "me kiero morir"
+    t = re.sub(r"\bk(?=iero|isiera)", "qu", t)
+    return _hay_coincidencia_sin_negar(_CRISIS, t)
